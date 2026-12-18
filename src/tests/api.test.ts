@@ -1,0 +1,165 @@
+import { test, mock } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createApp } from "../app.js";
+import { createTokenService } from "../services/token.service.js";
+import { userRepository } from "../repositories/user.repository.js";
+import { petRepository } from "../repositories/pet.repository.js";
+import { postRepository } from "../repositories/post.repository.js";
+import { medicalRepository } from "../repositories/medical.repository.js";
+import { sosRepository } from "../repositories/sos.repository.js";
+import { chatRepository } from "../repositories/chat.repository.js";
+import type { AppConfig } from "../config/environment.js";
+
+const config: AppConfig = {
+  jwtSecret: "contract-access-secret-at-least-32-characters",
+  refreshSecret: "contract-refresh-secret-at-least-32-characters",
+  port: 0,
+  trustProxy: false,
+  corsOrigins: "https://petie.example",
+  allowLocalhost: true,
+};
+
+test("HTTP contracts remain compatible after separating backend layers", async (t) => {
+  const tokens = createTokenService(config);
+  const server = createServer(createApp(config, tokens, { broadcast() {}, message() {} }));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const token = tokens.issue("contract-user").accessToken;
+  const headers = { "content-type": "application/json", Authorization: "Bearer " + token };
+  const request = (url: string, method = "GET", body?: unknown, authenticated = true) =>
+    fetch(base + url, {
+      method,
+      headers: authenticated ? headers : { "content-type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  try {
+    await t.test("health and CORS preflight stay public", async () => {
+      assert.deepEqual(await (await request("/health", "GET", undefined, false)).json(), {
+        ok: true,
+      });
+      const preflight = await fetch(base + "/api/v1/auth/register", {
+        method: "OPTIONS",
+        headers: { Origin: "http://localhost:49961", "Access-Control-Request-Method": "POST" },
+      });
+      assert.equal(preflight.status, 204);
+      assert.equal(preflight.headers.get("access-control-allow-origin"), "http://localhost:49961");
+    });
+    await t.test("all private feature routes still require authentication", async () => {
+      for (const [method, path] of [
+        ["GET", "/pets"],
+        ["GET", "/posts"],
+        ["GET", "/medical"],
+        ["GET", "/sos/nearby"],
+        ["GET", "/chat/rooms"],
+        ["POST", "/media"],
+        ["PUT", "/users/location"],
+      ])
+        assert.equal((await request("/api/v1" + path, method, undefined, false)).status, 401, path);
+      assert.equal(
+        (await request("/api/v1/media/s3/invalid-file", "GET", undefined, false)).status,
+        404,
+      );
+    });
+    await t.test("register, login and refresh retain their response shape", async () => {
+      let passwordHash = "";
+      const user = { id: "contract-user", fullName: "Petie Test", avatarUrl: null };
+      mock.method(userRepository, "create", async (_email: string, hash: string) => {
+        passwordHash = hash;
+        return user;
+      });
+      mock.method(userRepository, "byEmail", async () => ({
+        ...user,
+        email: "test@example.invalid",
+        passwordHash,
+      }));
+      mock.method(userRepository, "byId", async () => user);
+      const invalid = await request(
+        "/api/v1/auth/register",
+        "POST",
+        { email: "invalid", password: "x" },
+        false,
+      );
+      assert.equal(invalid.status, 400);
+      const registered = await request(
+        "/api/v1/auth/register",
+        "POST",
+        { email: "test@example.invalid", password: "test-password-123", fullName: "Petie Test" },
+        false,
+      );
+      assert.equal(registered.status, 201);
+      const session = await registered.json();
+      assert.deepEqual(session.user, user);
+      assert.ok(session.accessToken && session.refreshToken);
+      assert.notEqual(passwordHash, "test-password-123");
+      const login = await request(
+        "/api/v1/auth/login",
+        "POST",
+        { email: "test@example.invalid", password: "test-password-123" },
+        false,
+      );
+      assert.equal(login.status, 200);
+      assert.equal((await login.json()).user.id, user.id);
+      assert.equal(
+        (
+          await request(
+            "/api/v1/auth/refresh",
+            "POST",
+            { refreshToken: session.refreshToken },
+            false,
+          )
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await request("/api/v1/auth/refresh", "POST", { refreshToken: "invalid" }, false)).status,
+        401,
+      );
+    });
+    await t.test("feed pagination and pet/medical lists keep their JSON envelopes", async () => {
+      mock.method(petRepository, "list", async () => []);
+      mock.method(medicalRepository, "forOwner", async () => []);
+      mock.method(postRepository, "feed", async () => ({ posts: [], total: 0 }));
+      assert.deepEqual(await (await request("/api/v1/pets")).json(), []);
+      assert.deepEqual(await (await request("/api/v1/medical")).json(), []);
+      assert.deepEqual(await (await request("/api/v1/posts?page=2&limit=5")).json(), {
+        items: [],
+        page: 2,
+        total: 0,
+      });
+    });
+    await t.test("ownership and chat membership checks still reject other users", async () => {
+      mock.method(petRepository, "owned", async () => null);
+      mock.method(sosRepository, "owned", async () => null);
+      mock.method(chatRepository, "membership", async () => null);
+      assert.equal((await request("/api/v1/pets/other-pet", "PUT", { weightKg: 4 })).status, 404);
+      assert.equal((await request("/api/v1/pets/other-pet/medical")).status, 404);
+      assert.equal(
+        (await request("/api/v1/sos/other-alert/resolve", "PATCH", { status: "FOUND" })).status,
+        404,
+      );
+      assert.equal((await request("/api/v1/chat/rooms/other-room/messages")).status, 403);
+      assert.equal(
+        (await request("/api/v1/chat/rooms", "POST", { userId: "contract-user" })).status,
+        400,
+      );
+    });
+    await t.test("invalid media is rejected before any local or S3 write", async () => {
+      assert.equal(
+        (
+          await request("/api/v1/media", "POST", {
+            content: Buffer.from("not an image").toString("base64"),
+            extension: "png",
+          })
+        ).status,
+        400,
+      );
+    });
+  } finally {
+    mock.restoreAll();
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+  }
+});

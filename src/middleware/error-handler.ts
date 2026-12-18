@@ -1,0 +1,24 @@
+import type { ErrorRequestHandler } from "express";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { HttpError } from "../shared/http-error.js";
+export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof z.ZodError) {
+    res
+      .status(400)
+      .json({ message: error.issues.map((i) => i.path.join(".") + ": " + i.message).join("; ") });
+    return;
+  }
+  if (error instanceof HttpError) {
+    res.status(error.status).json({ message: error.message });
+    return;
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    res.status(error.code === "P2002" ? 409 : 400).json({
+      message: error.code === "P2002" ? "Dữ liệu đã tồn tại" : "Không thể thực hiện thao tác",
+    });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ message: "Lỗi máy chủ. Vui lòng thử lại." });
+};

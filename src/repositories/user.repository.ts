@@ -1,0 +1,31 @@
+import { db, safeUser } from "./database.js";
+import type { LocationInput, ProfileInput } from "../schemas/user.schema.js";
+export const userRepository = {
+  create: (email: string, passwordHash: string, fullName: string) =>
+    db.user.create({ data: { email, passwordHash, fullName }, select: safeUser }),
+  byEmail: (email: string) => db.user.findUnique({ where: { email } }),
+  byId: (id: string) => db.user.findUnique({ where: { id } }),
+  me: (id: string) => db.user.findUnique({ where: { id }, select: safeUser }),
+  updateProfile: (id: string, data: ProfileInput) =>
+    db.user.update({
+      where: { id },
+      data: {
+        fullName: data.fullName,
+        ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl || null } : {}),
+      },
+      select: safeUser,
+    }),
+  updateLocation: (id: string, data: LocationInput) => db.user.update({ where: { id }, data }),
+  updateFcm: (id: string, fcmToken: string) =>
+    db.user.update({ where: { id }, data: { fcmToken } }),
+  notificationRecipients: (authorId: string) =>
+    db.user.findMany({
+      where: {
+        id: { not: authorId },
+        fcmToken: { not: null },
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: { fcmToken: true, latitude: true, longitude: true },
+    }),
+};

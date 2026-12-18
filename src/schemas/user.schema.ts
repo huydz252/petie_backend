@@ -1,0 +1,14 @@
+import { z } from "zod";
+import { latitude, longitude } from "./common.schema.js";
+export const locationSchema = z.object({
+  latitude,
+  longitude,
+  fcmToken: z.string().max(4096).optional(),
+});
+export const fcmSchema = z.object({ fcmToken: z.string().min(1).max(4096) });
+export const profileSchema = z.object({
+  fullName: z.string().trim().min(1).max(100),
+  avatarUrl: z.string().url().optional().or(z.literal("")),
+});
+export type LocationInput = z.infer<typeof locationSchema>;
+export type ProfileInput = z.infer<typeof profileSchema>;

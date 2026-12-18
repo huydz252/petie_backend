@@ -164,6 +164,7 @@ model MedicalLog {
   performedAt DateTime
   nextDueDate DateTime?
   notes       String?
+  attachmentUrls String[] @default([])
 
   pet         Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
 
@@ -197,6 +198,7 @@ model ChatMessage {
   roomId    String
   senderId  String
   content   String
+  mediaUrl  String?
   createdAt DateTime @default(now())
 
   room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)

@@ -1,0 +1,55 @@
+import { Router } from "express";
+import { asyncHandler, userId } from "../shared/http.js";
+import { feedSchema, postSchema, postUpdateSchema, commentSchema } from "../schemas/post.schema.js";
+import { postService } from "../services/post.service.js";
+export function postRoutes() {
+  const router = Router();
+  router.get(
+    "/posts",
+    asyncHandler(async (req, res) =>
+      res.json(await postService.feed(userId(req), feedSchema.parse(req.query))),
+    ),
+  );
+  router.post(
+    "/posts",
+    asyncHandler(async (req, res) =>
+      res.status(201).json(await postService.create(userId(req), postSchema.parse(req.body))),
+    ),
+  );
+  router.patch(
+    "/posts/:postId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await postService.update(req.params.postId, userId(req), postUpdateSchema.parse(req.body)),
+      ),
+    ),
+  );
+  router.delete(
+    "/posts/:postId",
+    asyncHandler(async (req, res) => {
+      await postService.remove(req.params.postId, userId(req));
+      res.status(204).end();
+    }),
+  );
+  router.post(
+    "/posts/:postId/like",
+    asyncHandler(async (req, res) =>
+      res.json(await postService.toggleLike(req.params.postId, userId(req))),
+    ),
+  );
+  router.post(
+    "/posts/:postId/comments",
+    asyncHandler(async (req, res) =>
+      res
+        .status(201)
+        .json(
+          await postService.comment(
+            req.params.postId,
+            userId(req),
+            commentSchema.parse(req.body).content,
+          ),
+        ),
+    ),
+  );
+  return router;
+}

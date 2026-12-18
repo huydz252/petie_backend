@@ -1,0 +1,32 @@
+import { Router } from "express";
+import { asyncHandler, userId } from "../shared/http.js";
+import { locationSchema, fcmSchema, profileSchema } from "../schemas/user.schema.js";
+import { userService } from "../services/user.service.js";
+export function userRoutes() {
+  const router = Router();
+  router.get(
+    "/users/me",
+    asyncHandler(async (req, res) => res.json(await userService.me(userId(req)))),
+  );
+  router.patch(
+    "/users/me",
+    asyncHandler(async (req, res) =>
+      res.json(await userService.updateProfile(userId(req), profileSchema.parse(req.body))),
+    ),
+  );
+  router.put(
+    "/users/location",
+    asyncHandler(async (req, res) => {
+      await userService.updateLocation(userId(req), locationSchema.parse(req.body));
+      res.json({ ok: true });
+    }),
+  );
+  router.put(
+    "/users/fcm",
+    asyncHandler(async (req, res) => {
+      await userService.updateFcm(userId(req), fcmSchema.parse(req.body).fcmToken);
+      res.json({ ok: true });
+    }),
+  );
+  return router;
+}

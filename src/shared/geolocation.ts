@@ -11,18 +11,13 @@ export function fuzz(
   lng: number,
   seed?: Buffer,
 ): { latitude: number; longitude: number } {
-  const radius =
-      (seed ? 200 + (seed.readUInt32BE(0) % 301) : randomInt(200, 501)) /
-      6371000,
+  const radius = (seed ? 200 + (seed.readUInt32BE(0) % 301) : randomInt(200, 501)) / 6371000,
     bearing =
-      (((seed ? seed.readUInt32BE(4) % 360000 : randomInt(0, 360000)) / 1000) *
-        Math.PI) /
-      180,
+      (((seed ? seed.readUInt32BE(4) % 360000 : randomInt(0, 360000)) / 1000) * Math.PI) / 180,
     a = (lat * Math.PI) / 180,
     b = (lng * Math.PI) / 180;
   const x = Math.asin(
-    Math.sin(a) * Math.cos(radius) +
-      Math.cos(a) * Math.sin(radius) * Math.cos(bearing),
+    Math.sin(a) * Math.cos(radius) + Math.cos(a) * Math.sin(radius) * Math.cos(bearing),
   );
   const y =
     b +
