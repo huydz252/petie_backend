@@ -16,11 +16,18 @@ export function createChatService(events: RealtimeEvents) {
       );
     },
     async rooms(userId: string) {
-      return (await chatRepository.rooms(userId)).map((room) => ({
-        id: room.id,
-        name: room.members.find((m) => m.userId !== userId)?.user.fullName ?? "Trò chuyện",
-        lastMessage: room.messages[0]?.content ?? "",
-      }));
+      return (await chatRepository.rooms(userId))
+        .map((room) => {
+          const other = room.members.find((member) => member.userId !== userId)?.user;
+          return {
+            id: room.id,
+            name: other?.fullName ?? "Trò chuyện",
+            avatarUrl: other?.avatarUrl ?? null,
+            lastMessage: room.messages[0]?.content ?? "",
+            lastMessageAt: room.messages[0]?.createdAt ?? room.createdAt,
+          };
+        })
+        .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
     },
     async messages(roomId: string, userId: string) {
       await requireRoomMember(roomId, userId);

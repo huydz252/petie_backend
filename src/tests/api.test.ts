@@ -172,6 +172,42 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal((await request(path, "PATCH", { mediaUrls: [] })).status, 400);
       assert.equal(updates, 2);
     });
+    await t.test("inbox orders conversations by recent activity", async () => {
+      const member = (userId: string, fullName: string, avatarUrl: string | null = null) => ({
+        userId,
+        user: { fullName, avatarUrl },
+      });
+      mock.method(
+        chatRepository,
+        "rooms",
+        async () =>
+          [
+            {
+              id: "older",
+              createdAt: new Date("2026-12-01T00:00:00Z"),
+              members: [member("contract-user", "Bạn"), member("friend-1", "Mai")],
+              messages: [{ content: "Tin cũ", createdAt: new Date("2026-12-02T00:00:00Z") }],
+            },
+            {
+              id: "newer",
+              createdAt: new Date("2026-12-01T00:00:00Z"),
+              members: [
+                member("contract-user", "Bạn"),
+                member("friend-2", "Lan", "https://petie.example/lan.jpg"),
+              ],
+              messages: [{ content: "Tin mới", createdAt: new Date("2026-12-03T00:00:00Z") }],
+            },
+          ] as Awaited<ReturnType<typeof chatRepository.rooms>>,
+      );
+      const response = await request("/api/v1/chat/rooms");
+      assert.equal(response.status, 200);
+      const rooms = (await response.json()) as { id: string; avatarUrl: string | null }[];
+      assert.deepEqual(
+        rooms.map((room) => room.id),
+        ["newer", "older"],
+      );
+      assert.equal(rooms[0].avatarUrl, "https://petie.example/lan.jpg");
+    });
     await t.test("ownership and chat membership checks still reject other users", async () => {
       mock.method(petRepository, "owned", async () => null);
       mock.method(sosRepository, "owned", async () => null);
