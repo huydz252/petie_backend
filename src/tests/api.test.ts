@@ -234,6 +234,14 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       );
       assert.equal(rooms[0].avatarUrl, "https://petie.example/lan.jpg");
     });
+    await t.test("starting a chat requires a real recipient", async () => {
+      mock.method(userRepository, "exists", async () => null);
+      assert.equal((await request("/api/v1/chat/rooms", "POST", { userId: "" })).status, 400);
+      assert.equal(
+        (await request("/api/v1/chat/rooms", "POST", { userId: "missing-user" })).status,
+        404,
+      );
+    });
     await t.test("ownership and chat membership checks still reject other users", async () => {
       mock.method(petRepository, "owned", async () => null);
       mock.method(sosRepository, "owned", async () => null);

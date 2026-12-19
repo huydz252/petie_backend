@@ -5,6 +5,7 @@ export const userRepository = {
     db.user.create({ data: { email, passwordHash, fullName }, select: safeUser }),
   byEmail: (email: string) => db.user.findUnique({ where: { email } }),
   byId: (id: string) => db.user.findUnique({ where: { id } }),
+  exists: (id: string) => db.user.findUnique({ where: { id }, select: { id: true } }),
   me: (id: string) => db.user.findUnique({ where: { id }, select: safeUser }),
   updateProfile: (id: string, data: ProfileInput) =>
     db.user.update({

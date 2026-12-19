@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { mediaUrl, text } from "./common.schema.js";
-export const roomSchema = z.object({ userId: z.string() });
+export const roomSchema = z.object({ userId: z.string().trim().min(1) });
 export const messageSchema = z
   .object({ content: z.string().trim().max(2000).default(""), mediaUrl: mediaUrl.optional() })
   .refine(

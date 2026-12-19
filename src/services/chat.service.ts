@@ -1,4 +1,5 @@
 import { chatRepository } from "../repositories/chat.repository.js";
+import { userRepository } from "../repositories/user.repository.js";
 import { HttpError } from "../shared/http-error.js";
 import type { RealtimeEvents } from "../realtime/events.js";
 import type { MessageInput } from "../schemas/chat.schema.js";
@@ -10,6 +11,8 @@ export function createChatService(events: RealtimeEvents) {
   return {
     async room(userId: string, otherId: string) {
       if (userId === otherId) throw new HttpError(400, "Không thể nhắn tin cho chính mình");
+      if (!(await userRepository.exists(otherId)))
+        throw new HttpError(404, "Không tìm thấy người nhận");
       return (
         (await chatRepository.findRoom(userId, otherId)) ??
         (await chatRepository.createRoom(userId, otherId))
