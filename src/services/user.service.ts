@@ -1,6 +1,13 @@
 import { userRepository } from "../repositories/user.repository.js";
+import { HttpError } from "../shared/http-error.js";
 export const userService = {
   me: userRepository.me,
+  async profile(id: string) {
+    const user = await userRepository.profile(id);
+    if (!user) throw new HttpError(404, "Không tìm thấy hồ sơ");
+    const { _count, ...profile } = user;
+    return { ...profile, postCount: _count.posts, petCount: _count.pets };
+  },
   updateProfile: userRepository.updateProfile,
   updateLocation: userRepository.updateLocation,
   updateFcm: userRepository.updateFcm,

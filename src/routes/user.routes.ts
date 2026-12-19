@@ -8,6 +8,10 @@ export function userRoutes() {
     "/users/me",
     asyncHandler(async (req, res) => res.json(await userService.me(userId(req)))),
   );
+  router.get(
+    "/users/:id/profile",
+    asyncHandler(async (req, res) => res.json(await userService.profile(req.params.id))),
+  );
   router.patch(
     "/users/me",
     asyncHandler(async (req, res) =>

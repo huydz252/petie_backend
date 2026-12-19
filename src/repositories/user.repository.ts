@@ -7,6 +7,31 @@ export const userRepository = {
   byId: (id: string) => db.user.findUnique({ where: { id } }),
   exists: (id: string) => db.user.findUnique({ where: { id }, select: { id: true } }),
   me: (id: string) => db.user.findUnique({ where: { id }, select: safeUser }),
+  profile: (id: string) =>
+    db.user.findUnique({
+      where: { id },
+      select: {
+        ...safeUser,
+        _count: { select: { posts: true, pets: true } },
+        posts: {
+          orderBy: { createdAt: "desc" },
+          take: 30,
+          select: {
+            id: true,
+            caption: true,
+            mediaUrls: true,
+            likeCount: true,
+            commentCount: true,
+            createdAt: true,
+          },
+        },
+        pets: {
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: { id: true, name: true, species: true, avatarUrl: true },
+        },
+      },
+    }),
   updateProfile: (id: string, data: ProfileInput) =>
     db.user.update({
       where: { id },

@@ -174,6 +174,32 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal((await request("/api/v1/users/me", "PATCH", {})).status, 400);
       assert.equal((await request("/api/v1/users/me", "PATCH", { fullName: "" })).status, 400);
     });
+    await t.test("public profile contains safe posts and pet summaries", async () => {
+      let profile: Record<string, unknown> | null = {
+        id: "friend-1",
+        fullName: "Mai Anh",
+        avatarUrl: null,
+        posts: [{ id: "post-1", caption: "Milo" }],
+        pets: [{ id: "pet-1", name: "Milo" }],
+        _count: { posts: 3, pets: 1 },
+      };
+      mock.method(
+        userRepository,
+        "profile",
+        async () => profile as Awaited<ReturnType<typeof userRepository.profile>>,
+      );
+      const path = "/api/v1/users/friend-1/profile";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      const result = (await response.json()) as Record<string, unknown>;
+      assert.equal(result.postCount, 3);
+      assert.equal(result.petCount, 1);
+      assert.equal("_count" in result, false);
+      assert.equal("email" in result, false);
+      profile = null;
+      assert.equal((await request(path)).status, 404);
+    });
     await t.test("editing a post cannot remove its last content", async () => {
       let existing = { caption: "Bài viết", mediaUrls: [] as string[] };
       let updates = 0;
