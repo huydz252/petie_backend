@@ -107,6 +107,17 @@ export const postRepository = {
     const items = comments.slice(0, page.limit);
     return { items, nextCursor: hasMore ? items.at(-1)!.id : null };
   },
+  deleteComment(postId: string, commentId: string, userId: string) {
+    return db.$transaction(async (tx) => {
+      const comment = await tx.comment.findFirst({
+        where: { id: commentId, postId, userId },
+        select: { id: true },
+      });
+      if (!comment) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
+      await tx.comment.delete({ where: { id: commentId } });
+      await tx.post.update({ where: { id: postId }, data: { commentCount: { decrement: 1 } } });
+    });
+  },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
     return db.$transaction(
       async (tx) => {

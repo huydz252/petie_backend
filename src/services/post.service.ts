@@ -46,6 +46,9 @@ export const postService = {
   },
   toggleLike: postRepository.toggleLike,
   comment: postRepository.comment,
+  deleteComment(postId: string, commentId: string, userId: string) {
+    return postRepository.deleteComment(postId, commentId, userId);
+  },
   async comments(postId: string, userId: string, page: CommentsPageInput) {
     const result = await postRepository.comments(postId, userId, page);
     return {

@@ -368,6 +368,21 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         nextCursor: "comment-2",
       });
     });
+    await t.test("deleting a comment requires login and passes its owner", async () => {
+      let deleted: string[] | undefined;
+      mock.method(
+        postRepository,
+        "deleteComment",
+        async (postId: string, commentId: string, ownerId: string) => {
+          deleted = [postId, commentId, ownerId];
+        },
+      );
+      const path = "/api/v1/posts/post-1/comments/comment-1";
+      assert.equal((await request(path, "DELETE", undefined, false)).status, 401);
+      assert.equal(deleted, undefined);
+      assert.equal((await request(path, "DELETE")).status, 204);
+      assert.deepEqual(deleted, ["post-1", "comment-1", "contract-user"]);
+    });
     await t.test("search validates input and returns matching accounts and posts", async () => {
       let query = "";
       mock.method(searchRepository, "users", async (input: { q: string }) => {

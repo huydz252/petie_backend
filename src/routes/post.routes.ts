@@ -69,6 +69,13 @@ export function postRoutes() {
       ),
     ),
   );
+  router.delete(
+    "/posts/:postId/comments/:commentId",
+    asyncHandler(async (req, res) => {
+      await postService.deleteComment(req.params.postId, req.params.commentId, userId(req));
+      res.status(204).end();
+    }),
+  );
   router.post(
     "/posts/:postId/comments/:commentId/like",
     asyncHandler(async (req, res) =>
