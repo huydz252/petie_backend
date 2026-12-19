@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { createApp } from "../app.js";
 import { createTokenService } from "../services/token.service.js";
 import { userRepository } from "../repositories/user.repository.js";
+import { userService } from "../services/user.service.js";
 import { petRepository } from "../repositories/pet.repository.js";
 import { postRepository } from "../repositories/post.repository.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
@@ -128,6 +129,24 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         page: 2,
         total: 0,
       });
+    });
+    await t.test("profile accepts avatar-only updates and rejects empty patches", async () => {
+      let updated: Record<string, unknown> | undefined;
+      mock.method(
+        userService,
+        "updateProfile",
+        async (_id: string, profile: Record<string, unknown>) => {
+          updated = profile;
+          return { id: "contract-user", fullName: "Petie Test", avatarUrl: profile.avatarUrl };
+        },
+      );
+      const avatarUrl = "https://petie.example/avatar.jpg";
+      const response = await request("/api/v1/users/me", "PATCH", { avatarUrl });
+      assert.equal(response.status, 200);
+      assert.deepEqual(updated, { avatarUrl });
+      assert.equal((await response.json()).avatarUrl, avatarUrl);
+      assert.equal((await request("/api/v1/users/me", "PATCH", {})).status, 400);
+      assert.equal((await request("/api/v1/users/me", "PATCH", { fullName: "" })).status, 400);
     });
     await t.test("ownership and chat membership checks still reject other users", async () => {
       mock.method(petRepository, "owned", async () => null);

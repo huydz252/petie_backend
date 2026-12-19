@@ -6,9 +6,13 @@ export const locationSchema = z.object({
   fcmToken: z.string().max(4096).optional(),
 });
 export const fcmSchema = z.object({ fcmToken: z.string().min(1).max(4096) });
-export const profileSchema = z.object({
-  fullName: z.string().trim().min(1).max(100),
-  avatarUrl: z.string().url().optional().or(z.literal("")),
-});
+export const profileSchema = z
+  .object({
+    fullName: z.string().trim().min(1).max(100).optional(),
+    avatarUrl: z.string().url().or(z.literal("")).optional(),
+  })
+  .refine((profile) => profile.fullName !== undefined || profile.avatarUrl !== undefined, {
+    message: "Cần có thông tin để cập nhật hồ sơ",
+  });
 export type LocationInput = z.infer<typeof locationSchema>;
 export type ProfileInput = z.infer<typeof profileSchema>;
