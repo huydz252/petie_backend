@@ -2,22 +2,22 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { HttpError } from "../shared/http-error.js";
-import { uploadFileToS3, readImageFromS3, validImageName, imageExtension } from "./s3.service.js";
+import { uploadFileToS3, readImageFromS3, validMediaName, mediaExtension } from "./s3.service.js";
 export const uploadPath = path.resolve("uploads");
 export async function uploadMedia(content: string, fallbackOrigin: string) {
   const bytes = Buffer.from(content, "base64");
-  let extension: "jpg" | "png" | "webp";
+  let extension: "jpg" | "png" | "webp" | "mp4";
   try {
-    extension = imageExtension(bytes);
+    extension = mediaExtension(bytes);
   } catch {
-    throw new HttpError(400, "Ảnh JPEG/PNG/WebP phải nhỏ hơn 4 MB");
+    throw new HttpError(400, "Ảnh JPEG/PNG/WebP tối đa 4 MB; video MP4 tối đa 12 MB");
   }
   if (process.env.AWS_S3_BUCKET_NAME?.trim()) {
     try {
       return {
         url: await uploadFileToS3({
           buffer: bytes,
-          mimetype: extension === "jpg" ? "image/jpeg" : "image/" + extension,
+          mimetype: extension === "mp4" ? "video/mp4" : extension === "jpg" ? "image/jpeg" : "image/" + extension,
         }),
       };
     } catch (error) {
@@ -34,7 +34,7 @@ export async function uploadMedia(content: string, fallbackOrigin: string) {
   return { url: (process.env.PUBLIC_URL ?? fallbackOrigin) + "/uploads/" + name };
 }
 export async function readMedia(name: string) {
-  if (!validImageName(name)) throw new HttpError(404, "Không tìm thấy ảnh");
+  if (!validMediaName(name)) throw new HttpError(404, "Không tìm thấy tệp");
   try {
     return await readImageFromS3(name);
   } catch (error) {

@@ -15,7 +15,7 @@ export function createApp(config: AppConfig, tokens: TokenService, events: Realt
   app.use(
     helmet(),
     cors(corsOptions(config)),
-    express.json({ limit: "6mb" }),
+    express.json({ limit: "18mb" }),
     rateLimit({ windowMs: 60000, limit: 200 }),
   );
   app.use(

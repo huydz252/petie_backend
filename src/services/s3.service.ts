@@ -27,17 +27,27 @@ export function imageExtension(bytes: Buffer): "jpg" | "png" | "webp" {
     return "webp";
   throw new Error("Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP");
 }
+export function mediaExtension(bytes: Buffer): "jpg" | "png" | "webp" | "mp4" {
+  if (bytes.length >= 12 && bytes.length <= 12 * 1024 * 1024 &&
+      bytes.toString("ascii", 4, 8) === "ftyp" &&
+      ["isom", "iso2", "mp41", "mp42", "avc1"].includes(bytes.toString("ascii", 8, 12)))
+    return "mp4";
+  return imageExtension(bytes);
+}
 export function validImageName(name: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|png|webp)$/.test(
     name,
   );
 }
+export function validMediaName(name: string): boolean {
+  return validImageName(name) || /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.mp4$/.test(name);
+}
 export async function uploadFileToS3(file: ImageFile): Promise<string> {
-  const extension = imageExtension(file.buffer);
+  const extension = mediaExtension(file.buffer);
   const name = `${randomUUID()}.${extension}`;
   const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, "");
   if (!publicUrl) throw new Error("Cần cấu hình PUBLIC_URL để hiển thị ảnh trên ứng dụng");
-  const type = extension === "jpg" ? "image/jpeg" : `image/${extension}`;
+  const type = extension === "mp4" ? "video/mp4" : extension === "jpg" ? "image/jpeg" : `image/${extension}`;
   await getS3Client().send(
     new PutObjectCommand({
       Bucket: getS3Config().bucket,
@@ -51,7 +61,7 @@ export async function uploadFileToS3(file: ImageFile): Promise<string> {
   return `${publicUrl}/api/v1/media/s3/${name}`;
 }
 export async function readImageFromS3(name: string) {
-  if (!validImageName(name)) throw new Error("Invalid image name");
+  if (!validMediaName(name)) throw new Error("Invalid media name");
   const result = await getS3Client().send(
     new GetObjectCommand({ Bucket: getS3Config().bucket, Key: `uploads/${name}` }),
   );
