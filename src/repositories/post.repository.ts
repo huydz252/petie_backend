@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db, safeUser } from "./database.js";
+import { HttpError } from "../shared/http-error.js";
 import type { FeedInput, PostInput, PostUpdate } from "../schemas/post.schema.js";
 const postInclude = {
   author: { select: safeUser },
@@ -20,7 +21,18 @@ export const postRepository = {
       skip: (q.page - 1) * q.limit,
       take: q.limit,
       orderBy: { createdAt: "desc" },
-      include: { ...postInclude, likes: { where: { userId } } },
+      include: {
+        ...postInclude,
+        likes: { where: { userId } },
+        comments: {
+          ...postInclude.comments,
+          include: {
+            user: { select: safeUser },
+            likes: { where: { userId }, select: { userId: true } },
+            _count: { select: { likes: true } },
+          },
+        },
+      },
     });
     return { posts, total: await db.post.count({ where }) };
   },
@@ -66,5 +78,22 @@ export const postRepository = {
       await tx.post.update({ where: { id: postId }, data: { commentCount: { increment: 1 } } });
       return comment;
     });
+  },
+  toggleCommentLike(postId: string, commentId: string, userId: string) {
+    return db.$transaction(
+      async (tx) => {
+        const comment = await tx.comment.findFirst({ where: { id: commentId, postId } });
+        if (!comment) throw new HttpError(404, "Không tìm thấy bình luận");
+        const where = { commentId_userId: { commentId, userId } };
+        const old = await tx.commentLike.findUnique({ where });
+        if (old) await tx.commentLike.delete({ where });
+        else await tx.commentLike.create({ data: { commentId, userId } });
+        return {
+          liked: !old,
+          likeCount: await tx.commentLike.count({ where: { commentId } }),
+        };
+      },
+      { isolationLevel: "Serializable" },
+    );
   },
 };

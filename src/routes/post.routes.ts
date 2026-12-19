@@ -51,5 +51,13 @@ export function postRoutes() {
         ),
     ),
   );
+  router.post(
+    "/posts/:postId/comments/:commentId/like",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await postService.toggleCommentLike(req.params.postId, req.params.commentId, userId(req)),
+      ),
+    ),
+  );
   return router;
 }

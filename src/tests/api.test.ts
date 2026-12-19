@@ -156,6 +156,14 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         400,
       );
     });
+    await t.test("comment likes require login and return persisted state", async () => {
+      mock.method(postRepository, "toggleCommentLike", async () => ({ liked: true, likeCount: 2 }));
+      const path = "/api/v1/posts/post-1/comments/comment-1/like";
+      assert.equal((await request(path, "POST", undefined, false)).status, 401);
+      const response = await request(path, "POST");
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { liked: true, likeCount: 2 });
+    });
   } finally {
     mock.restoreAll();
     await new Promise<void>((resolve, reject) =>

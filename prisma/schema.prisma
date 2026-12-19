@@ -8,8 +8,8 @@ generator client {
 }
 
 model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
+  id           String   @id @default(uuid())
+  email        String   @unique
   passwordHash String
   fullName     String
   avatarUrl    String?
@@ -17,12 +17,13 @@ model User {
   latitude     Float?
   longitude    Float?
   fcmToken     String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   pets         Pet[]
   posts        Post[]
   comments     Comment[]
+  commentLikes CommentLike[]
   likes        Like[]
   sosReports   SosAlert[]
   sentMessages ChatMessage[] @relation("SentMessages")
@@ -46,18 +47,18 @@ enum PetGender {
 }
 
 model Pet {
-  id          String       @id @default(uuid())
-  ownerId     String
-  name        String
-  species     PetSpecies
-  breed       String
-  gender      PetGender
-  birthday    DateTime?
-  weightKg    Float?
-  avatarUrl   String?
-  bio         String?
-  isMissing   Boolean      @default(false)
-  createdAt   DateTime     @default(now())
+  id        String     @id @default(uuid())
+  ownerId   String
+  name      String
+  species   PetSpecies
+  breed     String
+  gender    PetGender
+  birthday  DateTime?
+  weightKg  Float?
+  avatarUrl String?
+  bio       String?
+  isMissing Boolean    @default(false)
+  createdAt DateTime   @default(now())
 
   owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   taggedPosts PostPetTag[]
@@ -68,20 +69,20 @@ model Pet {
 }
 
 model Post {
-  id           String       @id @default(uuid())
+  id           String   @id @default(uuid())
   authorId     String
   caption      String?
   mediaUrls    String[]
-  likeCount    Int          @default(0)
-  commentCount Int          @default(0)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  likeCount    Int      @default(0)
+  commentCount Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  author       User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  taggedPets   PostPetTag[]
-  comments     Comment[]
-  likes        Like[]
-  sosDetails   SosAlert?
+  author     User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  taggedPets PostPetTag[]
+  comments   Comment[]
+  likes      Like[]
+  sosDetails SosAlert?
 
   @@map("posts")
 }
@@ -90,8 +91,8 @@ model PostPetTag {
   postId String
   petId  String
 
-  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
-  pet    Pet    @relation(fields: [petId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  pet  Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
 
   @@id([postId, petId])
   @@map("post_pet_tags")
@@ -104,10 +105,24 @@ model Comment {
   content   String
   createdAt DateTime @default(now())
 
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post  Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes CommentLike[]
 
   @@map("comments")
+}
+
+model CommentLike {
+  commentId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("comment_likes")
 }
 
 model Like {
@@ -115,8 +130,8 @@ model Like {
   userId    String
   createdAt DateTime @default(now())
 
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([postId, userId])
   @@map("likes")
@@ -141,9 +156,9 @@ model SosAlert {
   status          SosStatus @default(MISSING)
   reportedAt      DateTime  @default(now())
 
-  pet             Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
-  author          User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  post            Post?     @relation(fields: [postId], references: [id], onDelete: SetNull)
+  pet    Pet   @relation(fields: [petId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post   Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
 
   @@map("sos_alerts")
 }
@@ -156,27 +171,27 @@ enum LogType {
 }
 
 model MedicalLog {
-  id          String    @id @default(uuid())
-  petId       String
-  logType     LogType
-  title       String
-  clinicName  String?
-  performedAt DateTime
-  nextDueDate DateTime?
-  notes       String?
-  attachmentUrls String[] @default([])
+  id             String    @id @default(uuid())
+  petId          String
+  logType        LogType
+  title          String
+  clinicName     String?
+  performedAt    DateTime
+  nextDueDate    DateTime?
+  notes          String?
+  attachmentUrls String[]  @default([])
 
-  pet         Pet       @relation(fields: [petId], references: [id], onDelete: Cascade)
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
 
   @@map("medical_logs")
 }
 
 model ChatRoom {
-  id        String        @id @default(uuid())
-  createdAt DateTime      @default(now())
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
 
-  members   ChatMember[]
-  messages  ChatMessage[]
+  members  ChatMember[]
+  messages ChatMessage[]
 
   @@map("chat_rooms")
 }
@@ -186,8 +201,8 @@ model ChatMember {
   userId   String
   joinedAt DateTime @default(now())
 
-  room     ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([roomId, userId])
   @@map("chat_members")
@@ -201,8 +216,8 @@ model ChatMessage {
   mediaUrl  String?
   createdAt DateTime @default(now())
 
-  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  sender    User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@map("chat_messages")
 }

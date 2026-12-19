@@ -6,7 +6,15 @@ export const postService = {
   async feed(userId: string, q: FeedInput) {
     const { posts, total } = await postRepository.feed(userId, q);
     return {
-      items: posts.map(({ likes, ...post }) => ({ ...post, liked: likes.length > 0 })),
+      items: posts.map(({ likes, ...post }) => ({
+        ...post,
+        liked: likes.length > 0,
+        comments: post.comments.map(({ likes: commentLikes, _count, ...comment }) => ({
+          ...comment,
+          likedByMe: commentLikes.length > 0,
+          likeCount: _count.likes,
+        })),
+      })),
       page: q.page,
       total,
     };
@@ -27,4 +35,7 @@ export const postService = {
   },
   toggleLike: postRepository.toggleLike,
   comment: postRepository.comment,
+  toggleCommentLike(postId: string, commentId: string, userId: string) {
+    return postRepository.toggleCommentLike(postId, commentId, userId);
+  },
 };
