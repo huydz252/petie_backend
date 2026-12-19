@@ -1,7 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { db, safeUser } from "./database.js";
 import { HttpError } from "../shared/http-error.js";
-import type { FeedInput, PostInput, PostUpdate } from "../schemas/post.schema.js";
+import type {
+  CommentsPageInput,
+  FeedInput,
+  PostInput,
+  PostUpdate,
+} from "../schemas/post.schema.js";
 const postInclude = {
   author: { select: safeUser },
   taggedPets: { include: { pet: true } },
@@ -78,6 +83,29 @@ export const postRepository = {
       await tx.post.update({ where: { id: postId }, data: { commentCount: { increment: 1 } } });
       return comment;
     });
+  },
+  async comments(postId: string, userId: string, page: CommentsPageInput) {
+    if (page.cursor) {
+      const cursor = await db.comment.findFirst({
+        where: { id: page.cursor, postId },
+        select: { id: true },
+      });
+      if (!cursor) throw new HttpError(400, "Con trỏ bình luận không hợp lệ");
+    }
+    const comments = await db.comment.findMany({
+      where: { postId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: page.limit + 1,
+      ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
+      include: {
+        user: { select: safeUser },
+        likes: { where: { userId }, select: { userId: true } },
+        _count: { select: { likes: true } },
+      },
+    });
+    const hasMore = comments.length > page.limit;
+    const items = comments.slice(0, page.limit);
+    return { items, nextCursor: hasMore ? items.at(-1)!.id : null };
   },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
     return db.$transaction(

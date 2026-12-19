@@ -17,6 +17,10 @@ export const postSchema = z
     "Bài viết cần nội dung hoặc ảnh",
   );
 export const commentSchema = z.object({ content: text });
+export const commentsPageSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+  cursor: z.string().min(1).optional(),
+});
 export const postUpdateSchema = z
   .object({
     caption: z.string().max(5000).optional(),
@@ -28,3 +32,4 @@ export const postUpdateSchema = z
 export type FeedInput = z.infer<typeof feedSchema>;
 export type PostInput = z.infer<typeof postSchema>;
 export type PostUpdate = z.infer<typeof postUpdateSchema>;
+export type CommentsPageInput = z.infer<typeof commentsPageSchema>;

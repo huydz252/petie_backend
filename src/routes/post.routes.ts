@@ -1,6 +1,12 @@
 import { Router } from "express";
 import { asyncHandler, userId } from "../shared/http.js";
-import { feedSchema, postSchema, postUpdateSchema, commentSchema } from "../schemas/post.schema.js";
+import {
+  feedSchema,
+  postSchema,
+  postUpdateSchema,
+  commentSchema,
+  commentsPageSchema,
+} from "../schemas/post.schema.js";
 import { postService } from "../services/post.service.js";
 export function postRoutes() {
   const router = Router();
@@ -49,6 +55,18 @@ export function postRoutes() {
             commentSchema.parse(req.body).content,
           ),
         ),
+    ),
+  );
+  router.get(
+    "/posts/:postId/comments",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await postService.comments(
+          req.params.postId,
+          userId(req),
+          commentsPageSchema.parse(req.query),
+        ),
+      ),
     ),
   );
   router.post(

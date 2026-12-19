@@ -1,7 +1,12 @@
 import { postRepository } from "../repositories/post.repository.js";
 import { requireOwnedPet } from "./pet.service.js";
 import { HttpError } from "../shared/http-error.js";
-import type { FeedInput, PostInput, PostUpdate } from "../schemas/post.schema.js";
+import type {
+  CommentsPageInput,
+  FeedInput,
+  PostInput,
+  PostUpdate,
+} from "../schemas/post.schema.js";
 export const postService = {
   async feed(userId: string, q: FeedInput) {
     const { posts, total } = await postRepository.feed(userId, q);
@@ -41,6 +46,17 @@ export const postService = {
   },
   toggleLike: postRepository.toggleLike,
   comment: postRepository.comment,
+  async comments(postId: string, userId: string, page: CommentsPageInput) {
+    const result = await postRepository.comments(postId, userId, page);
+    return {
+      items: result.items.map(({ likes, _count, ...comment }) => ({
+        ...comment,
+        likedByMe: likes.length > 0,
+        likeCount: _count.likes,
+      })),
+      nextCursor: result.nextCursor,
+    };
+  },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
     return postRepository.toggleCommentLike(postId, commentId, userId);
   },

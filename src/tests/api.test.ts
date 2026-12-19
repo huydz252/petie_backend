@@ -268,6 +268,40 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { liked: true, likeCount: 2 });
     });
+    await t.test("comments endpoint validates pagination and returns like state", async () => {
+      let limit = 0;
+      let cursor: string | undefined;
+      mock.method(
+        postRepository,
+        "comments",
+        async (_postId: string, _userId: string, page: { limit: number; cursor?: string }) => {
+          limit = page.limit;
+          cursor = page.cursor;
+          return {
+            items: [
+              {
+                id: "comment-2",
+                content: "Chào Milo",
+                likes: [{ userId: "contract-user" }],
+                _count: { likes: 3 },
+              },
+            ],
+            nextCursor: "comment-2",
+          } as unknown as Awaited<ReturnType<typeof postRepository.comments>>;
+        },
+      );
+      const path = "/api/v1/posts/post-1/comments";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      assert.equal((await request(`${path}?limit=0`)).status, 400);
+      const response = await request(`${path}?limit=5&cursor=comment-3`);
+      assert.equal(response.status, 200);
+      assert.equal(limit, 5);
+      assert.equal(cursor, "comment-3");
+      assert.deepEqual(await response.json(), {
+        items: [{ id: "comment-2", content: "Chào Milo", likedByMe: true, likeCount: 3 }],
+        nextCursor: "comment-2",
+      });
+    });
   } finally {
     mock.restoreAll();
     await new Promise<void>((resolve, reject) =>
