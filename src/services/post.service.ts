@@ -24,8 +24,12 @@ export const postService = {
     return postRepository.create(userId, data);
   },
   async update(postId: string, userId: string, data: PostUpdate) {
-    if (!(await postRepository.owned(postId, userId)))
-      throw new HttpError(404, "Không tìm thấy bài viết của bạn");
+    const existing = await postRepository.owned(postId, userId);
+    if (!existing) throw new HttpError(404, "Không tìm thấy bài viết của bạn");
+    const caption = data.caption === undefined ? existing.caption : data.caption;
+    const mediaUrls = data.mediaUrls === undefined ? existing.mediaUrls : data.mediaUrls;
+    if (!caption?.trim() && mediaUrls.length === 0)
+      throw new HttpError(400, "Bài viết cần nội dung hoặc ảnh");
     return postRepository.update(postId, data);
   },
   async remove(postId: string, userId: string) {

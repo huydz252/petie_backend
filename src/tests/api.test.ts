@@ -148,6 +148,30 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal((await request("/api/v1/users/me", "PATCH", {})).status, 400);
       assert.equal((await request("/api/v1/users/me", "PATCH", { fullName: "" })).status, 400);
     });
+    await t.test("editing a post cannot remove its last content", async () => {
+      let existing = { caption: "Bài viết", mediaUrls: [] as string[] };
+      let updates = 0;
+      mock.method(
+        postRepository,
+        "owned",
+        async () => existing as Awaited<ReturnType<typeof postRepository.owned>>,
+      );
+      mock.method(postRepository, "update", async (_id: string, data: Record<string, unknown>) => {
+        updates++;
+        return { ...existing, ...data };
+      });
+      const path = "/api/v1/posts/own-post";
+      assert.equal((await request(path, "PATCH", { caption: "" })).status, 400);
+      assert.equal(updates, 0);
+      existing = { caption: "", mediaUrls: ["https://petie.example/pet.jpg"] };
+      assert.equal((await request(path, "PATCH", { caption: "" })).status, 200);
+      assert.equal(updates, 1);
+      existing = { caption: "Bài viết", mediaUrls: ["https://petie.example/pet.jpg"] };
+      assert.equal((await request(path, "PATCH", { mediaUrls: [] })).status, 200);
+      existing = { caption: "", mediaUrls: [] };
+      assert.equal((await request(path, "PATCH", { mediaUrls: [] })).status, 400);
+      assert.equal(updates, 2);
+    });
     await t.test("ownership and chat membership checks still reject other users", async () => {
       mock.method(petRepository, "owned", async () => null);
       mock.method(sosRepository, "owned", async () => null);
