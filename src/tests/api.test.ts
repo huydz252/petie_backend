@@ -12,6 +12,7 @@ import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
 import { searchRepository } from "../repositories/search.repository.js";
+import { mediaUrl } from "../schemas/common.schema.js";
 import type { AppConfig } from "../config/environment.js";
 
 const config: AppConfig = {
@@ -433,5 +434,18 @@ test("HTTP contracts remain compatible after separating backend layers", async (
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
+  }
+});
+
+test("HTTP media URLs must match the configured origin exactly", () => {
+  const previous = process.env.PUBLIC_URL;
+  process.env.PUBLIC_URL = "http://petie.example";
+  try {
+    assert.equal(mediaUrl.safeParse("http://petie.example/uploads/pet.jpg").success, true);
+    assert.equal(mediaUrl.safeParse("http://petie.example.evil.test/pet.jpg").success, false);
+    assert.equal(mediaUrl.safeParse("https://cdn.example/pet.jpg").success, true);
+  } finally {
+    if (previous === undefined) delete process.env.PUBLIC_URL;
+    else process.env.PUBLIC_URL = previous;
   }
 });

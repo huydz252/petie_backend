@@ -5,8 +5,12 @@ export const text = z.string().trim().min(1).max(2000);
 export const mediaUrl = z
   .string()
   .url()
-  .refine(
-    (v) =>
-      v.startsWith("https://") || v.startsWith(process.env.PUBLIC_URL ?? "http://localhost:3000"),
-    "Use HTTPS or configured PUBLIC_URL",
-  );
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      const publicOrigin = new URL(process.env.PUBLIC_URL ?? "http://localhost:3000").origin;
+      return url.protocol === "https:" || url.origin === publicOrigin;
+    } catch {
+      return false;
+    }
+  }, "Use HTTPS or configured PUBLIC_URL");
