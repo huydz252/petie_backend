@@ -2,7 +2,7 @@ import { chatRepository } from "../repositories/chat.repository.js";
 import { userRepository } from "../repositories/user.repository.js";
 import { HttpError } from "../shared/http-error.js";
 import type { RealtimeEvents } from "../realtime/events.js";
-import type { MessageInput } from "../schemas/chat.schema.js";
+import type { MessageInput, MessagesPageInput } from "../schemas/chat.schema.js";
 export async function requireRoomMember(roomId: string, userId: string) {
   if (!(await chatRepository.membership(roomId, userId)))
     throw new HttpError(403, "Bạn không thuộc cuộc trò chuyện");
@@ -35,6 +35,10 @@ export function createChatService(events: RealtimeEvents) {
     async messages(roomId: string, userId: string) {
       await requireRoomMember(roomId, userId);
       return (await chatRepository.messages(roomId)).reverse();
+    },
+    async messagePage(roomId: string, userId: string, page: MessagesPageInput) {
+      await requireRoomMember(roomId, userId);
+      return chatRepository.messagePage(roomId, page);
     },
     async send(roomId: string, userId: string, input: MessageInput) {
       await requireRoomMember(roomId, userId);

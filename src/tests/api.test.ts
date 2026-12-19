@@ -258,6 +258,37 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         400,
       );
     });
+    await t.test("message pages keep room membership and cursor state", async () => {
+      mock.method(chatRepository, "membership", async () => ({
+        roomId: "room-1",
+        userId: "contract-user",
+      }));
+      let limit = 0;
+      let cursor: string | undefined;
+      mock.method(
+        chatRepository,
+        "messagePage",
+        async (_roomId: string, page: { limit: number; cursor?: string }) => {
+          limit = page.limit;
+          cursor = page.cursor;
+          return {
+            items: [{ id: "message-2", content: "Chào" }],
+            nextCursor: "message-2",
+          } as Awaited<ReturnType<typeof chatRepository.messagePage>>;
+        },
+      );
+      const path = "/api/v1/chat/rooms/room-1/messages/page";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      assert.equal((await request(`${path}?limit=0`)).status, 400);
+      const response = await request(`${path}?limit=10&cursor=message-3`);
+      assert.equal(response.status, 200);
+      assert.equal(limit, 10);
+      assert.equal(cursor, "message-3");
+      assert.deepEqual(await response.json(), {
+        items: [{ id: "message-2", content: "Chào" }],
+        nextCursor: "message-2",
+      });
+    });
     await t.test("invalid media is rejected before any local or S3 write", async () => {
       assert.equal(
         (

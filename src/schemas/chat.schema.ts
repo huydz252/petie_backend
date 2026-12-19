@@ -9,4 +9,9 @@ export const messageSchema = z
   );
 export const socketRoomSchema = z.string();
 export const socketMessageSchema = z.object({ roomId: z.string(), content: text });
+export const messagesPageSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().min(1).optional(),
+});
 export type MessageInput = z.infer<typeof messageSchema>;
+export type MessagesPageInput = z.infer<typeof messagesPageSchema>;

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { asyncHandler, userId } from "../shared/http.js";
-import { roomSchema, messageSchema } from "../schemas/chat.schema.js";
+import { roomSchema, messageSchema, messagesPageSchema } from "../schemas/chat.schema.js";
 import { createChatService } from "../services/chat.service.js";
 import type { RealtimeEvents } from "../realtime/events.js";
 export function chatRoutes(events: RealtimeEvents) {
@@ -20,6 +20,18 @@ export function chatRoutes(events: RealtimeEvents) {
     "/chat/rooms/:roomId/messages",
     asyncHandler(async (req, res) =>
       res.json(await service.messages(req.params.roomId, userId(req))),
+    ),
+  );
+  router.get(
+    "/chat/rooms/:roomId/messages/page",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await service.messagePage(
+          req.params.roomId,
+          userId(req),
+          messagesPageSchema.parse(req.query),
+        ),
+      ),
     ),
   );
   router.post(
