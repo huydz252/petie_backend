@@ -11,6 +11,7 @@ import { postRepository } from "../repositories/post.repository.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
+import { searchRepository } from "../repositories/search.repository.js";
 import type { AppConfig } from "../config/environment.js";
 
 const config: AppConfig = {
@@ -301,6 +302,33 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         items: [{ id: "comment-2", content: "Chào Milo", likedByMe: true, likeCount: 3 }],
         nextCursor: "comment-2",
       });
+    });
+    await t.test("search validates input and returns matching accounts and posts", async () => {
+      let query = "";
+      mock.method(searchRepository, "users", async (input: { q: string }) => {
+        query = input.q;
+        return [{ id: "friend-1", fullName: "Mai Anh", avatarUrl: null }];
+      });
+      mock.method(
+        searchRepository,
+        "posts",
+        async () =>
+          [{ id: "post-1", caption: "Milo", likes: [{ userId: "contract-user" }] }] as Awaited<
+            ReturnType<typeof searchRepository.posts>
+          >,
+      );
+      assert.equal((await request("/api/v1/search?q=Mai", "GET", undefined, false)).status, 401);
+      assert.equal((await request("/api/v1/search?q=M")).status, 400);
+      assert.equal((await request("/api/v1/search?q=Mai&limit=21")).status, 400);
+      const response = await request("/api/v1/search?q=%20Mai%20");
+      assert.equal(response.status, 200);
+      assert.equal(query, "Mai");
+      const results = (await response.json()) as {
+        users: { fullName: string }[];
+        posts: { liked: boolean }[];
+      };
+      assert.equal(results.users[0].fullName, "Mai Anh");
+      assert.equal(results.posts[0].liked, true);
     });
   } finally {
     mock.restoreAll();

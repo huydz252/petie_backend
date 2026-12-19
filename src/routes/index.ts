@@ -10,6 +10,7 @@ import { postRoutes } from "./post.routes.js";
 import { medicalRoutes } from "./medical.routes.js";
 import { sosRoutes } from "./sos.routes.js";
 import { chatRoutes } from "./chat.routes.js";
+import { searchRoutes } from "./search.routes.js";
 export function apiRoutes(tokens: TokenService, events: RealtimeEvents) {
   const router = Router();
   router.use(authRoutes(tokens), publicMediaRoutes());
@@ -22,6 +23,7 @@ export function apiRoutes(tokens: TokenService, events: RealtimeEvents) {
     medicalRoutes(),
     sosRoutes(events),
     chatRoutes(events),
+    searchRoutes(),
   );
   return router;
 }
