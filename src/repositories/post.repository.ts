@@ -7,7 +7,7 @@ const postInclude = {
   taggedPets: { include: { pet: true } },
   comments: {
     take: 30,
-    orderBy: { createdAt: "asc" as const },
+    orderBy: { createdAt: "desc" as const },
     include: { user: { select: safeUser } },
   },
 };

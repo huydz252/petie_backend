@@ -121,7 +121,11 @@ test("HTTP contracts remain compatible after separating backend layers", async (
     await t.test("feed pagination and pet/medical lists keep their JSON envelopes", async () => {
       mock.method(petRepository, "list", async () => []);
       mock.method(medicalRepository, "forOwner", async () => []);
-      mock.method(postRepository, "feed", async () => ({ posts: [], total: 0 }));
+      let feedPosts: Awaited<ReturnType<typeof postRepository.feed>>["posts"] = [];
+      mock.method(postRepository, "feed", async () => ({
+        posts: feedPosts,
+        total: feedPosts.length,
+      }));
       assert.deepEqual(await (await request("/api/v1/pets")).json(), []);
       assert.deepEqual(await (await request("/api/v1/medical")).json(), []);
       assert.deepEqual(await (await request("/api/v1/posts?page=2&limit=5")).json(), {
@@ -129,6 +133,27 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         page: 2,
         total: 0,
       });
+      feedPosts = [
+        {
+          id: "post-1",
+          likes: [],
+          comments: [
+            { id: "newer", likes: [], _count: { likes: 2 } },
+            { id: "older", likes: [], _count: { likes: 1 } },
+          ],
+        },
+      ] as unknown as typeof feedPosts;
+      const feed = (await (await request("/api/v1/posts")).json()) as {
+        items: { comments: { id: string; likeCount: number }[] }[];
+      };
+      assert.deepEqual(
+        feed.items[0].comments.map((comment) => comment.id),
+        ["older", "newer"],
+      );
+      assert.deepEqual(
+        feed.items[0].comments.map((comment) => comment.likeCount),
+        [1, 2],
+      );
     });
     await t.test("profile accepts avatar-only updates and rejects empty patches", async () => {
       let updated: Record<string, unknown> | undefined;

@@ -9,11 +9,13 @@ export const postService = {
       items: posts.map(({ likes, ...post }) => ({
         ...post,
         liked: likes.length > 0,
-        comments: post.comments.map(({ likes: commentLikes, _count, ...comment }) => ({
-          ...comment,
-          likedByMe: commentLikes.length > 0,
-          likeCount: _count.likes,
-        })),
+        comments: [...post.comments]
+          .reverse()
+          .map(({ likes: commentLikes, _count, ...comment }) => ({
+            ...comment,
+            likedByMe: commentLikes.length > 0,
+            likeCount: _count.likes,
+          })),
       })),
       page: q.page,
       total,
