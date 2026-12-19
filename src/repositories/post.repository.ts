@@ -118,6 +118,17 @@ export const postRepository = {
       await tx.post.update({ where: { id: postId }, data: { commentCount: { decrement: 1 } } });
     });
   },
+  async editComment(postId: string, commentId: string, userId: string, content: string) {
+    const updated = await db.comment.updateMany({
+      where: { id: commentId, postId, userId },
+      data: { content },
+    });
+    if (updated.count === 0) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
+    return db.comment.findUnique({
+      where: { id: commentId },
+      include: { user: { select: safeUser } },
+    });
+  },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
     return db.$transaction(
       async (tx) => {

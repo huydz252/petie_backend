@@ -49,6 +49,9 @@ export const postService = {
   deleteComment(postId: string, commentId: string, userId: string) {
     return postRepository.deleteComment(postId, commentId, userId);
   },
+  editComment(postId: string, commentId: string, userId: string, content: string) {
+    return postRepository.editComment(postId, commentId, userId, content);
+  },
   async comments(postId: string, userId: string, page: CommentsPageInput) {
     const result = await postRepository.comments(postId, userId, page);
     return {

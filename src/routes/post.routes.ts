@@ -76,6 +76,19 @@ export function postRoutes() {
       res.status(204).end();
     }),
   );
+  router.patch(
+    "/posts/:postId/comments/:commentId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await postService.editComment(
+          req.params.postId,
+          req.params.commentId,
+          userId(req),
+          commentSchema.parse(req.body).content,
+        ),
+      ),
+    ),
+  );
   router.post(
     "/posts/:postId/comments/:commentId/like",
     asyncHandler(async (req, res) =>

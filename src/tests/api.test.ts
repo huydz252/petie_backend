@@ -383,6 +383,24 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal((await request(path, "DELETE")).status, 204);
       assert.deepEqual(deleted, ["post-1", "comment-1", "contract-user"]);
     });
+    await t.test("editing a comment validates text and passes its owner", async () => {
+      let edited: string[] | undefined;
+      mock.method(
+        postRepository,
+        "editComment",
+        async (postId: string, commentId: string, ownerId: string, content: string) => {
+          edited = [postId, commentId, ownerId, content];
+          return { id: commentId, content };
+        },
+      );
+      const path = "/api/v1/posts/post-1/comments/comment-1";
+      assert.equal((await request(path, "PATCH", { content: "Chào" }, false)).status, 401);
+      assert.equal((await request(path, "PATCH", { content: "  " })).status, 400);
+      const response = await request(path, "PATCH", { content: "  Chào Milo  " });
+      assert.equal(response.status, 200);
+      assert.deepEqual(edited, ["post-1", "comment-1", "contract-user", "Chào Milo"]);
+      assert.equal((await response.json()).content, "Chào Milo");
+    });
     await t.test("search validates input and returns matching accounts and posts", async () => {
       let query = "";
       mock.method(searchRepository, "users", async (input: { q: string }) => {
