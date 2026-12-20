@@ -12,6 +12,7 @@ import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
+import { findOrCreateDirectRoom } from "../repositories/chat.repository.js";
 import { searchRepository } from "../repositories/search.repository.js";
 import { mediaUrl } from "../schemas/common.schema.js";
 import { socketMessageSchema } from "../schemas/chat.schema.js";
@@ -651,4 +652,29 @@ test("post likes return the persisted count", async () => {
       likeCount: 4,
     },
   );
+});
+
+test("direct chat room lookup reuses the same room for either member order", async () => {
+  const rooms: { id: string; members: string[] }[] = [];
+  const transaction = {
+    chatRoom: {
+      findFirst: async (args: { where: { AND: { members: { some: { userId: string } } }[] } }) => {
+        const ids = args.where.AND.map((part) => part.members.some.userId);
+        return rooms.find((room) => ids.every((id) => room.members.includes(id))) ?? null;
+      },
+      create: async (args: { data: { members: { create: { userId: string }[] } } }) => {
+        const room = {
+          id: `room-${rooms.length + 1}`,
+          members: args.data.members.create.map((item) => item.userId),
+        };
+        rooms.push(room);
+        return room;
+      },
+    },
+  };
+  const tx = transaction as unknown as Prisma.TransactionClient;
+  const first = await findOrCreateDirectRoom(tx, "user-1", "user-2");
+  const second = await findOrCreateDirectRoom(tx, "user-2", "user-1");
+  assert.equal(second.id, first.id);
+  assert.equal(rooms.length, 1);
 });

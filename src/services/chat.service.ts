@@ -13,10 +13,7 @@ export function createChatService(events: RealtimeEvents) {
       if (userId === otherId) throw new HttpError(400, "Không thể nhắn tin cho chính mình");
       if (!(await userRepository.exists(otherId)))
         throw new HttpError(404, "Không tìm thấy người nhận");
-      return (
-        (await chatRepository.findRoom(userId, otherId)) ??
-        (await chatRepository.createRoom(userId, otherId))
-      );
+      return chatRepository.getOrCreateRoom(userId, otherId);
     },
     async rooms(userId: string) {
       return (await chatRepository.rooms(userId))

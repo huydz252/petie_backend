@@ -1,6 +1,23 @@
+import { Prisma } from "@prisma/client";
 import { db, safeUser } from "./database.js";
 import { HttpError } from "../shared/http-error.js";
+import { withSerializableRetry } from "../shared/prisma-retry.js";
 import type { MessagesPageInput } from "../schemas/chat.schema.js";
+
+export async function findOrCreateDirectRoom(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  otherId: string,
+) {
+  const room = await tx.chatRoom.findFirst({
+    where: {
+      AND: [{ members: { some: { userId } } }, { members: { some: { userId: otherId } } }],
+    },
+  });
+  return (
+    room ?? tx.chatRoom.create({ data: { members: { create: [{ userId }, { userId: otherId }] } } })
+  );
+}
 
 export const chatRepository = {
   membership: (roomId: string, userId: string) =>
@@ -9,14 +26,12 @@ export const chatRepository = {
         roomId_userId: { roomId, userId },
       },
     }),
-  findRoom: (userId: string, otherId: string) =>
-    db.chatRoom.findFirst({
-      where: {
-        AND: [{ members: { some: { userId } } }, { members: { some: { userId: otherId } } }],
-      },
-    }),
-  createRoom: (userId: string, otherId: string) =>
-    db.chatRoom.create({ data: { members: { create: [{ userId }, { userId: otherId }] } } }),
+  getOrCreateRoom: (userId: string, otherId: string) =>
+    withSerializableRetry(() =>
+      db.$transaction((tx) => findOrCreateDirectRoom(tx, userId, otherId), {
+        isolationLevel: "Serializable",
+      }),
+    ),
   rooms: (userId: string) =>
     db.chatRoom.findMany({
       where: { members: { some: { userId } } },
