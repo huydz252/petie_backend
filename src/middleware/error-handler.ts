@@ -14,6 +14,11 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _ne
     return;
   }
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2034") {
+      res.setHeader("Retry-After", "1");
+      res.status(503).json({ message: "Máy chủ đang bận. Vui lòng thử lại." });
+      return;
+    }
     res.status(error.code === "P2002" ? 409 : 400).json({
       message: error.code === "P2002" ? "Dữ liệu đã tồn tại" : "Không thể thực hiện thao tác",
     });

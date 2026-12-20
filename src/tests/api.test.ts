@@ -8,6 +8,7 @@ import { userRepository } from "../repositories/user.repository.js";
 import { userService } from "../services/user.service.js";
 import { petRepository } from "../repositories/pet.repository.js";
 import { postRepository } from "../repositories/post.repository.js";
+import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
@@ -359,6 +360,17 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       const response = await request(path, "POST");
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { liked: true, likeCount: 2 });
+    });
+    await t.test("exhausted like write conflicts ask the client to retry", async () => {
+      mock.method(postService, "toggleLike", async () => {
+        throw new Prisma.PrismaClientKnownRequestError("Write conflict", {
+          code: "P2034",
+          clientVersion: "6.19.0",
+        });
+      });
+      const response = await request("/api/v1/posts/post-1/like", "POST");
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("retry-after"), "1");
     });
     await t.test("comments endpoint validates pagination and returns like state", async () => {
       let limit = 0;
