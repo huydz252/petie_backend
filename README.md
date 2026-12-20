@@ -64,6 +64,8 @@ Các route dưới đây dùng tiền tố `/api/v1` và yêu cầu access token
 | `GET /chat/rooms` | Danh sách phòng chat có `lastMessage`, `lastMessageAt`, `unreadCount` |
 | `GET /chat/rooms/:roomId/messages/page?limit=50&cursor=...` | `items`, `nextCursor` |
 | `PUT /chat/rooms/:roomId/read` | Đánh dấu phòng đã đọc; trả về `readAt` |
+| `PATCH /medical/:id` | Sửa một hoặc nhiều trường của hồ sơ y tế thuộc thú cưng của mình |
+| `DELETE /medical/:id` | Xóa hồ sơ y tế thuộc thú cưng của mình; trả về `{ "ok": true }` |
 
 `POST /posts/:postId/comments` và `PATCH /posts/:postId/comments/:commentId` trả về bình luận có `user`, `likeCount`, `likedByMe`. Tin nhắn gửi bằng HTTP hoặc sự kiện Socket.IO `send_message` đều nhận `content` và `mediaUrl`; chỉ cần có một trong hai. Khi kết nối Socket.IO bằng access token, server tự đăng ký kênh riêng của người dùng và phát `new_message` đến các thành viên cuộc trò chuyện, không cần gọi `join_room` để nhận tin nhắn mới.
 

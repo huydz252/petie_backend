@@ -415,6 +415,30 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         400,
       );
     });
+    await t.test("medical edits and deletes validate input and ownership", async () => {
+      let owned = false;
+      let updatedTitle = "";
+      let deleted = false;
+      mock.method(medicalRepository, "owned", async () => (owned ? { id: "log-1" } : null));
+      mock.method(medicalRepository, "update", async (_id: string, data: { title?: string }) => {
+        updatedTitle = data.title ?? "";
+        return { id: "log-1", ...data };
+      });
+      mock.method(medicalRepository, "delete", async () => {
+        deleted = true;
+        return { id: "log-1" };
+      });
+      const path = "/api/v1/medical/log-1";
+      assert.equal((await request(path, "PATCH", { title: "Mới" }, false)).status, 401);
+      assert.equal((await request(path, "PATCH", {})).status, 400);
+      assert.equal((await request(path, "PATCH", { title: "Mới" })).status, 404);
+      assert.equal((await request(path, "DELETE")).status, 404);
+      owned = true;
+      assert.equal((await request(path, "PATCH", { title: "Mới" })).status, 200);
+      assert.equal(updatedTitle, "Mới");
+      assert.equal((await request(path, "DELETE")).status, 200);
+      assert.equal(deleted, true);
+    });
     await t.test("message pages keep room membership and cursor state", async () => {
       mock.method(chatRepository, "membership", async () => ({
         roomId: "room-1",
