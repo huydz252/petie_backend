@@ -28,6 +28,16 @@ export async function togglePostLike(tx: Prisma.TransactionClient, postId: strin
   });
   return { liked: !old, likeCount: post.likeCount };
 }
+export async function deleteOwnedComment(
+  tx: Prisma.TransactionClient,
+  postId: string,
+  commentId: string,
+  userId: string,
+) {
+  const deleted = await tx.comment.deleteMany({ where: { id: commentId, postId, userId } });
+  if (deleted.count === 0) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
+  await tx.post.update({ where: { id: postId }, data: { commentCount: { decrement: 1 } } });
+}
 export const postRepository = {
   async feed(userId: string, q: FeedInput) {
     const where: Prisma.PostWhereInput = q.species
@@ -129,15 +139,7 @@ export const postRepository = {
     return { items, nextCursor: hasMore ? items.at(-1)!.id : null };
   },
   deleteComment(postId: string, commentId: string, userId: string) {
-    return db.$transaction(async (tx) => {
-      const comment = await tx.comment.findFirst({
-        where: { id: commentId, postId, userId },
-        select: { id: true },
-      });
-      if (!comment) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
-      await tx.comment.delete({ where: { id: commentId } });
-      await tx.post.update({ where: { id: postId }, data: { commentCount: { decrement: 1 } } });
-    });
+    return db.$transaction((tx) => deleteOwnedComment(tx, postId, commentId, userId));
   },
   async editComment(postId: string, commentId: string, userId: string, content: string) {
     return db.$transaction(async (tx) => {

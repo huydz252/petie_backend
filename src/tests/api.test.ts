@@ -7,7 +7,11 @@ import { createTokenService } from "../services/token.service.js";
 import { userRepository } from "../repositories/user.repository.js";
 import { userService } from "../services/user.service.js";
 import { petRepository } from "../repositories/pet.repository.js";
-import { postRepository, togglePostLike } from "../repositories/post.repository.js";
+import {
+  postRepository,
+  togglePostLike,
+  deleteOwnedComment,
+} from "../repositories/post.repository.js";
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
@@ -696,6 +700,36 @@ test("post likes return the persisted count", async () => {
       likeCount: 4,
     },
   );
+});
+
+test("deleting a comment decrements its count only once", async () => {
+  let exists = true;
+  let commentCount = 3;
+  const transaction = {
+    comment: {
+      deleteMany: async (args: { where: { userId: string } }) => {
+        if (!exists || args.where.userId !== "owner") return { count: 0 };
+        exists = false;
+        return { count: 1 };
+      },
+    },
+    post: {
+      update: async () => {
+        commentCount--;
+        return {};
+      },
+    },
+  } as unknown as Prisma.TransactionClient;
+  await assert.rejects(() => deleteOwnedComment(transaction, "post-1", "comment-1", "other"), {
+    status: 404,
+  });
+  assert.equal(commentCount, 3);
+  await deleteOwnedComment(transaction, "post-1", "comment-1", "owner");
+  assert.equal(commentCount, 2);
+  await assert.rejects(() => deleteOwnedComment(transaction, "post-1", "comment-1", "owner"), {
+    status: 404,
+  });
+  assert.equal(commentCount, 2);
 });
 
 test("direct chat room lookup reuses the same room for either member order", async () => {
