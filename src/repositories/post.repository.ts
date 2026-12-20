@@ -97,7 +97,10 @@ export const postRepository = {
   },
   comment(postId: string, userId: string, content: string) {
     return db.$transaction(async (tx) => {
-      const comment = await tx.comment.create({ data: { postId, userId, content } });
+      const comment = await tx.comment.create({
+        data: { postId, userId, content },
+        include: { user: { select: safeUser } },
+      });
       await tx.post.update({ where: { id: postId }, data: { commentCount: { increment: 1 } } });
       return comment;
     });

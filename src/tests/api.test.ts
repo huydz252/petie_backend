@@ -431,6 +431,34 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         400,
       );
     });
+    await t.test("new comments include their author and initial like state", async () => {
+      mock.method(
+        postRepository,
+        "comment",
+        async (_postId: string, userId: string, content: string) => ({
+          id: "comment-new",
+          postId: "post-1",
+          userId,
+          content,
+          createdAt: new Date("2026-12-20T00:00:00Z"),
+          user: { id: userId, fullName: "Petie Test", avatarUrl: null },
+        }),
+      );
+      const path = "/api/v1/posts/post-1/comments";
+      assert.equal((await request(path, "POST", { content: "Chào" }, false)).status, 401);
+      const response = await request(path, "POST", { content: "  Chào Milo  " });
+      assert.equal(response.status, 201);
+      const comment = (await response.json()) as {
+        content: string;
+        user: { fullName: string };
+        likeCount: number;
+        likedByMe: boolean;
+      };
+      assert.equal(comment.content, "Chào Milo");
+      assert.equal(comment.user.fullName, "Petie Test");
+      assert.equal(comment.likeCount, 0);
+      assert.equal(comment.likedByMe, false);
+    });
     await t.test("comment likes require login and return persisted state", async () => {
       mock.method(postRepository, "toggleCommentLike", async () => ({ liked: true, likeCount: 2 }));
       const path = "/api/v1/posts/post-1/comments/comment-1/like";
