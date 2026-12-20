@@ -17,7 +17,12 @@ export async function uploadMedia(content: string, fallbackOrigin: string) {
       return {
         url: await uploadFileToS3({
           buffer: bytes,
-          mimetype: extension === "mp4" ? "video/mp4" : extension === "jpg" ? "image/jpeg" : "image/" + extension,
+          mimetype:
+            extension === "mp4"
+              ? "video/mp4"
+              : extension === "jpg"
+                ? "image/jpeg"
+                : "image/" + extension,
         }),
       };
     } catch (error) {
@@ -33,10 +38,10 @@ export async function uploadMedia(content: string, fallbackOrigin: string) {
   await writeFile(path.join(uploadPath, name), bytes);
   return { url: (process.env.PUBLIC_URL ?? fallbackOrigin) + "/uploads/" + name };
 }
-export async function readMedia(name: string) {
+export async function readMedia(name: string, range?: string) {
   if (!validMediaName(name)) throw new HttpError(404, "Không tìm thấy tệp");
   try {
-    return await readImageFromS3(name);
+    return await readImageFromS3(name, range);
   } catch (error) {
     if (error instanceof Error && ["NoSuchKey", "NotFound"].includes(error.name))
       throw new HttpError(404, "Không tìm thấy ảnh");
