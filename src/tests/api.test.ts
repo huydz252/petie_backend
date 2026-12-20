@@ -175,6 +175,11 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal((await response.json()).avatarUrl, avatarUrl);
       assert.equal((await request("/api/v1/users/me", "PATCH", {})).status, 400);
       assert.equal((await request("/api/v1/users/me", "PATCH", { fullName: "" })).status, 400);
+      assert.equal(
+        (await request("/api/v1/users/me", "PATCH", { avatarUrl: "javascript:alert(1)" })).status,
+        400,
+      );
+      assert.equal((await request("/api/v1/users/me", "PATCH", { avatarUrl: "" })).status, 200);
     });
     await t.test("public profile contains safe posts and pet summaries", async () => {
       let profile: Record<string, unknown> | null = {

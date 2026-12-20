@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { latitude, longitude } from "./common.schema.js";
+import { latitude, longitude, mediaUrl } from "./common.schema.js";
 export const locationSchema = z.object({
   latitude,
   longitude,
@@ -9,7 +9,7 @@ export const fcmSchema = z.object({ fcmToken: z.string().min(1).max(4096) });
 export const profileSchema = z
   .object({
     fullName: z.string().trim().min(1).max(100).optional(),
-    avatarUrl: z.string().url().or(z.literal("")).optional(),
+    avatarUrl: mediaUrl.or(z.literal("")).optional(),
   })
   .refine((profile) => profile.fullName !== undefined || profile.avatarUrl !== undefined, {
     message: "Cần có thông tin để cập nhật hồ sơ",
