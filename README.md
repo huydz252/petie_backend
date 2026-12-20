@@ -16,7 +16,7 @@ src/
   realtime/       Xác thực socket, join_room, send_message và phát sự kiện
   shared/         HttpError, async handler, tính khoảng cách và làm mờ vị trí
   scripts/        Các lệnh vận hành, ví dụ kiểm tra S3
-  tests/          Kiểm thử API, CORS, vị trí và S3
+  tests/          Kiểm thử API, CORS, vị trí, S3 và Socket.IO
 ```
 
 Ví dụ luồng thêm thú cưng:
@@ -45,10 +45,28 @@ npm run format:check
 npm run s3:check
 ```
 
-Prettier được cài trong devDependencies và cấu hình trong .prettierrc.json. npm test chạy các kiểm thử không yêu cầu PostgreSQL/AWS hoạt động. Các kiểm thử HTTP dùng repository giả để kiểm tra xác thực, validation, mã trạng thái và JSON. Kiểm tra S3 thật chạy riêng qua s3:check.
+Prettier được cài trong devDependencies và cấu hình trong .prettierrc.json. `npm test` không yêu cầu PostgreSQL/AWS hoạt động: kiểm thử HTTP giả lập repository, còn kiểm thử Socket.IO mở kết nối WebSocket trên máy chạy test. Kiểm tra S3 thật chạy riêng qua `npm run s3:check`.
+
+## API cho giao diện
+
+Các route dưới đây dùng tiền tố `/api/v1` và yêu cầu access token:
+
+| Route | Kết quả chính |
+| --- | --- |
+| `GET /posts?page=1&limit=10` | `items`, `page`, `total`; mỗi bài có tối đa 30 bình luận gần nhất |
+| `GET /posts/:postId/comments?limit=30&cursor=...` | `items`, `nextCursor`, `likeCount`, `likedByMe` |
+| `POST /posts/:postId/like` | `liked`, `likeCount` sau khi lưu |
+| `PATCH /posts/:postId` | Sửa `caption`, `mediaUrls` và/hoặc `petIds` của bài viết mình tạo |
+| `GET /users/:id/profile` | Thông tin công khai và các bài viết/thú cưng đầu tiên |
+| `GET /users/:id/posts?page=1&limit=20` | `items`, `page`, `total` để xem tiếp bài viết trên hồ sơ |
+| `GET /users/:id/pets?page=1&limit=20` | `items`, `page`, `total` để xem tiếp thú cưng trên hồ sơ |
+| `GET /search?q=...&page=1&limit=12` | `users`, `posts`, `page`, `hasMoreUsers`, `hasMorePosts` |
+| `GET /chat/rooms/:roomId/messages/page?limit=50&cursor=...` | `items`, `nextCursor` |
+
+`POST /posts/:postId/comments` và `PATCH /posts/:postId/comments/:commentId` trả về bình luận có `user`, `likeCount`, `likedByMe`. Tin nhắn gửi bằng HTTP hoặc sự kiện Socket.IO `send_message` đều nhận `content` và `mediaUrl`; chỉ cần có một trong hai. Khi kết nối Socket.IO bằng access token, server tự đăng ký kênh riêng của người dùng và phát `new_message` đến các thành viên cuộc trò chuyện, không cần gọi `join_room` để nhận tin nhắn mới.
 
 ## Triển khai
 
-Refactor này thực hiện ở project local. Chỉ cập nhật EC2 sau khi commit/push toàn bộ file mới và các file bị xóa vào Git, pull về máy chủ, cài dependencies rồi build/restart PM2. Đường dẫn start vẫn là dist/server.js. Không thay .env hay migration database.
+Các thay đổi trong repo chưa tự triển khai lên EC2. Sau khi pull nhánh `qhuy` trên máy chủ, cần cài dependencies, sinh Prisma Client, chạy migration nếu có, build và khởi động lại PM2. Đường dẫn start vẫn là `dist/server.js`. Không commit `.env` hoặc private key.
 
 Script deploy/update-s3-low-memory.sh đã cập nhật sang đường dẫn test mới trong dist/tests/. Cấu hình máy EC2 hiện tại và S3 được mô tả trong deploy/S3.md. Không commit .env hoặc private key.
