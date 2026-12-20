@@ -18,6 +18,11 @@ export function createSosService(events: RealtimeEvents) {
         throw new HttpError(404, "Không tìm thấy báo cáo SOS của bạn");
       return sosRepository.sightings(sosId);
     },
+    async detail(sosId: string, userId: string) {
+      const alert = await sosRepository.ownedDetail(sosId, userId);
+      if (!alert) throw new HttpError(404, "Không tìm thấy báo cáo SOS của bạn");
+      return alert;
+    },
     async create(userId: string, data: SosInput) {
       await requireOwnedPet(data.petId, userId);
       const alert = await sosRepository.create(userId, data);

@@ -54,6 +54,8 @@ export const sosRepository = {
     });
   },
   owned: (id: string, authorId: string) => db.sosAlert.findFirst({ where: { id, authorId } }),
+  ownedDetail: (id: string, authorId: string) =>
+    db.sosAlert.findFirst({ where: { id, authorId }, include: { pet: true } }),
   resolve(id: string, petId: string, status: ResolveStatus) {
     return db.$transaction(async (tx) => {
       await tx.sosAlert.update({ where: { id }, data: { status } });

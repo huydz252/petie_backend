@@ -489,6 +489,28 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         assert.equal((await request(path)).status, 404);
       },
     );
+    await t.test("SOS notification target is visible only to its owner", async () => {
+      let owner = false;
+      mock.method(sosRepository, "ownedDetail", async (id: string, userId: string) => {
+        assert.equal(id, "alert-1");
+        assert.equal(userId, "contract-user");
+        return (
+          owner ? { id, authorId: userId, lostLatitude: 10.787, pet: { name: "Milo" } } : null
+        ) as Awaited<ReturnType<typeof sosRepository.ownedDetail>>;
+      });
+      const path = "/api/v1/sos/alert-1";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      assert.equal((await request(path)).status, 404);
+      owner = true;
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        id: "alert-1",
+        authorId: "contract-user",
+        lostLatitude: 10.787,
+        pet: { name: "Milo" },
+      });
+    });
     await t.test("medical edits and deletes validate input and ownership", async () => {
       let owned = false;
       let updatedTitle = "";
