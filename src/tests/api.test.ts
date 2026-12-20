@@ -534,7 +534,13 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         "editComment",
         async (postId: string, commentId: string, ownerId: string, content: string) => {
           edited = [postId, commentId, ownerId, content];
-          return { id: commentId, content };
+          return {
+            id: commentId,
+            content,
+            user: { id: ownerId, fullName: "Petie Test", avatarUrl: null },
+            likes: [{ userId: ownerId }],
+            _count: { likes: 3 },
+          };
         },
       );
       const path = "/api/v1/posts/post-1/comments/comment-1";
@@ -543,7 +549,16 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       const response = await request(path, "PATCH", { content: "  Chào Milo  " });
       assert.equal(response.status, 200);
       assert.deepEqual(edited, ["post-1", "comment-1", "contract-user", "Chào Milo"]);
-      assert.equal((await response.json()).content, "Chào Milo");
+      const comment = (await response.json()) as {
+        content: string;
+        likedByMe: boolean;
+        likeCount: number;
+        user: { fullName: string };
+      };
+      assert.equal(comment.content, "Chào Milo");
+      assert.equal(comment.likedByMe, true);
+      assert.equal(comment.likeCount, 3);
+      assert.equal(comment.user.fullName, "Petie Test");
     });
     await t.test("search validates input and returns matching accounts and posts", async () => {
       let query = "";

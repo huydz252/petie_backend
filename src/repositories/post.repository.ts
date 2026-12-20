@@ -140,14 +140,20 @@ export const postRepository = {
     });
   },
   async editComment(postId: string, commentId: string, userId: string, content: string) {
-    const updated = await db.comment.updateMany({
-      where: { id: commentId, postId, userId },
-      data: { content },
-    });
-    if (updated.count === 0) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
-    return db.comment.findUnique({
-      where: { id: commentId },
-      include: { user: { select: safeUser } },
+    return db.$transaction(async (tx) => {
+      const updated = await tx.comment.updateMany({
+        where: { id: commentId, postId, userId },
+        data: { content },
+      });
+      if (updated.count === 0) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
+      return tx.comment.findUniqueOrThrow({
+        where: { id: commentId },
+        include: {
+          user: { select: safeUser },
+          likes: { where: { userId }, select: { userId: true } },
+          _count: { select: { likes: true } },
+        },
+      });
     });
   },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
