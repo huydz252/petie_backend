@@ -25,6 +25,7 @@ model User {
   comments     Comment[]
   commentLikes CommentLike[]
   likes        Like[]
+  savedPosts   SavedPost[]
   sosReports   SosAlert[]
   sentMessages ChatMessage[] @relation("SentMessages")
   chatMembers  ChatMember[]
@@ -82,6 +83,7 @@ model Post {
   taggedPets PostPetTag[]
   comments   Comment[]
   likes      Like[]
+  savedBy    SavedPost[]
   sosDetails SosAlert?
 
   @@map("posts")
@@ -96,6 +98,19 @@ model PostPetTag {
 
   @@id([postId, petId])
   @@map("post_pet_tags")
+}
+
+model SavedPost {
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([userId, createdAt])
+  @@map("saved_posts")
 }
 
 model Comment {

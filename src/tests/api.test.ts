@@ -169,6 +169,33 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         [1, 2],
       );
     });
+    await t.test("saved posts require authentication and keep a per-user list", async () => {
+      let saved = false;
+      mock.method(postRepository, "savedIds", async (userId: string) => {
+        assert.equal(userId, "contract-user");
+        return saved ? ["post-1"] : [];
+      });
+      mock.method(postRepository, "save", async (postId: string, userId: string) => {
+        assert.equal(postId, "post-1");
+        assert.equal(userId, "contract-user");
+        saved = true;
+        return { saved: true };
+      });
+      mock.method(postRepository, "unsave", async (postId: string, userId: string) => {
+        assert.equal(postId, "post-1");
+        assert.equal(userId, "contract-user");
+        saved = false;
+        return { saved: false };
+      });
+      const path = "/api/v1/posts/post-1/save";
+      assert.equal((await request("/api/v1/posts/saved", "GET", undefined, false)).status, 401);
+      assert.equal((await request(path, "PUT", undefined, false)).status, 401);
+      assert.deepEqual(await (await request("/api/v1/posts/saved")).json(), []);
+      assert.deepEqual(await (await request(path, "PUT")).json(), { saved: true });
+      assert.deepEqual(await (await request("/api/v1/posts/saved")).json(), ["post-1"]);
+      assert.deepEqual(await (await request(path, "DELETE")).json(), { saved: false });
+      assert.deepEqual(await (await request("/api/v1/posts/saved")).json(), []);
+    });
     await t.test("profile accepts avatar-only updates and rejects empty patches", async () => {
       let updated: Record<string, unknown> | undefined;
       mock.method(

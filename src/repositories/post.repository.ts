@@ -59,6 +59,28 @@ export async function createPostComment(
   return comment;
 }
 export const postRepository = {
+  async savedIds(userId: string) {
+    const rows = await db.savedPost.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { postId: "desc" }],
+      select: { postId: true },
+    });
+    return rows.map((row) => row.postId);
+  },
+  async save(postId: string, userId: string) {
+    const post = await db.post.findUnique({ where: { id: postId }, select: { id: true } });
+    if (!post) throw new HttpError(404, "Không tìm thấy bài viết");
+    await db.savedPost.upsert({
+      where: { userId_postId: { userId, postId } },
+      create: { userId, postId },
+      update: {},
+    });
+    return { saved: true };
+  },
+  async unsave(postId: string, userId: string) {
+    await db.savedPost.deleteMany({ where: { userId, postId } });
+    return { saved: false };
+  },
   async feed(userId: string, q: FeedInput) {
     const where: Prisma.PostWhereInput = q.species
       ? { taggedPets: { some: { pet: { species: q.species } } } }

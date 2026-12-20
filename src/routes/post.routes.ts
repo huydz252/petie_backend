@@ -11,6 +11,22 @@ import { postService } from "../services/post.service.js";
 export function postRoutes() {
   const router = Router();
   router.get(
+    "/posts/saved",
+    asyncHandler(async (req, res) => res.json(await postService.savedIds(userId(req)))),
+  );
+  router.put(
+    "/posts/:postId/save",
+    asyncHandler(async (req, res) =>
+      res.json(await postService.save(req.params.postId, userId(req))),
+    ),
+  );
+  router.delete(
+    "/posts/:postId/save",
+    asyncHandler(async (req, res) =>
+      res.json(await postService.unsave(req.params.postId, userId(req))),
+    ),
+  );
+  router.get(
     "/posts",
     asyncHandler(async (req, res) =>
       res.json(await postService.feed(userId(req), feedSchema.parse(req.query))),

@@ -56,6 +56,8 @@ Các route dưới đây dùng tiền tố `/api/v1` và yêu cầu access token
 | `GET /posts?page=1&limit=10` | `items`, `page`, `total`; mỗi bài có tối đa 30 bình luận gần nhất |
 | `GET /posts/:postId/comments?limit=30&cursor=...` | `items`, `nextCursor`, `likeCount`, `likedByMe` |
 | `POST /posts/:postId/like` | `liked`, `likeCount` sau khi lưu |
+| `GET /posts/saved` | Mảng ID bài viết đã lưu của tài khoản hiện tại |
+| `PUT /posts/:postId/save` và `DELETE /posts/:postId/save` | Lưu hoặc bỏ lưu bài viết theo tài khoản |
 | `PATCH /posts/:postId` | Sửa `caption`, `mediaUrls` và/hoặc `petIds` của bài viết mình tạo |
 | `GET /users/:id/profile` | Thông tin công khai và các bài viết/thú cưng đầu tiên |
 | `GET /users/:id/posts?page=1&limit=20` | `items`, `page`, `total` để xem tiếp bài viết trên hồ sơ |
@@ -78,3 +80,5 @@ Các thay đổi trong repo chưa tự triển khai lên EC2. Sau khi pull nhán
 Script deploy/update-s3-low-memory.sh đã cập nhật sang đường dẫn test mới trong dist/tests/. Cấu hình máy EC2 hiện tại và S3 được mô tả trong deploy/S3.md. Không commit .env hoặc private key.
 
 Migration `202612200002_comment_replies` thêm liên kết trả lời bình luận. Trên EC2 cần pull mã mới, chạy `npx prisma migrate deploy`, build và khởi động lại backend trước khi dùng giao diện trả lời.
+
+Migration `202612200003_saved_posts` thêm bảng bài viết đã lưu theo tài khoản. Cần triển khai migration này trước khi dùng API lưu bài viết.

@@ -11,6 +11,9 @@ import type { z } from "zod";
 import type { commentSchema } from "../schemas/post.schema.js";
 type CommentInput = z.infer<typeof commentSchema>;
 export const postService = {
+  savedIds: (userId: string) => postRepository.savedIds(userId),
+  save: (postId: string, userId: string) => postRepository.save(postId, userId),
+  unsave: (postId: string, userId: string) => postRepository.unsave(postId, userId),
   async feed(userId: string, q: FeedInput) {
     const { posts, total } = await postRepository.feed(userId, q);
     return {
