@@ -495,21 +495,29 @@ test("HTTP contracts remain compatible after separating backend layers", async (
     });
     await t.test("search validates input and returns matching accounts and posts", async () => {
       let query = "";
-      mock.method(searchRepository, "users", async (input: { q: string }) => {
-        query = input.q;
-        return [{ id: "friend-1", fullName: "Mai Anh", avatarUrl: null }];
-      });
+      let page = 0;
       mock.method(
         searchRepository,
-        "posts",
-        async () =>
-          [{ id: "post-1", caption: "Milo", likes: [{ userId: "contract-user" }] }] as Awaited<
-            ReturnType<typeof searchRepository.posts>
-          >,
+        "users",
+        async (input: { q: string; page: number; limit: number }) => {
+          query = input.q;
+          page = input.page;
+          const users = [{ id: "friend-1", fullName: "Mai Anh", avatarUrl: null }];
+          return input.limit === 1
+            ? [...users, { id: "friend-2", fullName: "Mai Lan", avatarUrl: null }]
+            : users;
+        },
       );
+      mock.method(searchRepository, "posts", async (_userId: string, input: { limit: number }) => {
+        const posts = [{ id: "post-1", caption: "Milo", likes: [{ userId: "contract-user" }] }];
+        return (
+          input.limit === 1 ? [...posts, { id: "post-2", caption: "Luna", likes: [] }] : posts
+        ) as Awaited<ReturnType<typeof searchRepository.posts>>;
+      });
       assert.equal((await request("/api/v1/search?q=Mai", "GET", undefined, false)).status, 401);
       assert.equal((await request("/api/v1/search?q=M")).status, 400);
       assert.equal((await request("/api/v1/search?q=Mai&limit=21")).status, 400);
+      assert.equal((await request("/api/v1/search?q=Mai&page=0")).status, 400);
       const response = await request("/api/v1/search?q=%20Mai%20");
       assert.equal(response.status, 200);
       assert.equal(query, "Mai");
@@ -519,6 +527,21 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       };
       assert.equal(results.users[0].fullName, "Mai Anh");
       assert.equal(results.posts[0].liked, true);
+      const next = await request("/api/v1/search?q=Mai&page=2&limit=1");
+      assert.equal(next.status, 200);
+      const paged = (await next.json()) as {
+        users: unknown[];
+        posts: unknown[];
+        hasMoreUsers: boolean;
+        hasMorePosts: boolean;
+        page: number;
+      };
+      assert.equal(page, 2);
+      assert.equal(paged.page, 2);
+      assert.equal(paged.users.length, 1);
+      assert.equal(paged.posts.length, 1);
+      assert.equal(paged.hasMoreUsers, true);
+      assert.equal(paged.hasMorePosts, true);
     });
   } finally {
     mock.restoreAll();

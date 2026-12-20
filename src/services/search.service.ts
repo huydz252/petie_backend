@@ -8,8 +8,14 @@ export const searchService = {
       searchRepository.posts(userId, input),
     ]);
     return {
-      users,
-      posts: posts.map(({ likes, ...post }) => ({ ...post, liked: likes.length > 0 })),
+      users: users.slice(0, input.limit),
+      posts: posts.slice(0, input.limit).map(({ likes, ...post }) => ({
+        ...post,
+        liked: likes.length > 0,
+      })),
+      page: input.page,
+      hasMoreUsers: users.length > input.limit,
+      hasMorePosts: posts.length > input.limit,
     };
   },
 };

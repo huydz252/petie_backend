@@ -3,15 +3,16 @@ import { db, safeUser } from "./database.js";
 import type { SearchInput } from "../schemas/search.schema.js";
 
 export const searchRepository = {
-  users({ q, limit }: SearchInput) {
+  users({ q, limit, page }: SearchInput) {
     return db.user.findMany({
       where: { fullName: { contains: q, mode: "insensitive" } },
       select: safeUser,
-      orderBy: { fullName: "asc" },
-      take: limit,
+      orderBy: [{ fullName: "asc" }, { id: "asc" }],
+      skip: (page - 1) * limit,
+      take: limit + 1,
     });
   },
-  posts(userId: string, { q, limit }: SearchInput) {
+  posts(userId: string, { q, limit, page }: SearchInput) {
     const contains = { contains: q, mode: "insensitive" as const };
     const where: Prisma.PostWhereInput = {
       OR: [
@@ -22,8 +23,9 @@ export const searchRepository = {
     };
     return db.post.findMany({
       where,
-      orderBy: { createdAt: "desc" },
-      take: limit,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * limit,
+      take: limit + 1,
       select: {
         id: true,
         caption: true,
