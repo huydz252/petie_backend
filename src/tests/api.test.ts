@@ -15,6 +15,7 @@ import {
 } from "../repositories/post.repository.js";
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
+import { notificationRepository } from "../repositories/notification.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { createSosSighting } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
@@ -196,6 +197,25 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.deepEqual(await (await request("/api/v1/posts/saved")).json(), ["post-1"]);
       assert.deepEqual(await (await request(path, "DELETE")).json(), { saved: false });
       assert.deepEqual(await (await request("/api/v1/posts/saved")).json(), []);
+    });
+    await t.test("notifications are scoped to the authenticated user", async () => {
+      mock.method(notificationRepository, "list", async (userId: string) => {
+        assert.equal(userId, "contract-user");
+        return [{ id: "notification-1", userId, readAt: null }];
+      });
+      mock.method(notificationRepository, "markRead", async (id: string, userId: string) => {
+        assert.equal(id, "notification-1");
+        assert.equal(userId, "contract-user");
+        return { ok: true };
+      });
+      assert.equal((await request("/api/v1/notifications", "GET", undefined, false)).status, 401);
+      const list = await request("/api/v1/notifications");
+      assert.equal(list.status, 200);
+      assert.equal(((await list.json()) as Array<{ id: string }>)[0].id, "notification-1");
+      assert.deepEqual(
+        await (await request("/api/v1/notifications/notification-1/read", "PUT")).json(),
+        { ok: true },
+      );
     });
     await t.test("profile accepts avatar-only updates and rejects empty patches", async () => {
       let updated: Record<string, unknown> | undefined;
@@ -868,12 +888,18 @@ test("a reply must reference a comment in the same post", async () => {
 test("SOS sighting rejects resolved alerts and reports from their owner", async () => {
   let authorId: string | null = null;
   let created = false;
+  let notifiedUser: string | null = null;
   const tx = {
     sosAlert: { findFirst: async () => (authorId == null ? null : { authorId }) },
     sosSighting: {
       create: async () => {
         created = true;
         return { id: "sighting-1" };
+      },
+    },
+    appNotification: {
+      create: async (args: { data: { userId: string } }) => {
+        notifiedUser = args.data.userId;
       },
     },
   } as unknown as Prisma.TransactionClient;
@@ -891,6 +917,7 @@ test("SOS sighting rejects resolved alerts and reports from their owner", async 
   authorId = "owner";
   await createSosSighting(tx, "alert-1", "reporter", data);
   assert.equal(created, true);
+  assert.equal(notifiedUser, "owner");
 });
 
 test("deleting a comment decrements its count only once", async () => {

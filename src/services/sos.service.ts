@@ -8,8 +8,11 @@ import type { SosInput, NearbyInput, ResolveStatus, SightingInput } from "../sch
 import type { RealtimeEvents } from "../realtime/events.js";
 export function createSosService(events: RealtimeEvents) {
   return {
-    reportSighting: (sosId: string, userId: string, data: SightingInput) =>
-      sosRepository.sightingCreate(sosId, userId, data),
+    async reportSighting(sosId: string, userId: string, data: SightingInput) {
+      const sighting = await sosRepository.sightingCreate(sosId, userId, data);
+      events.broadcast("sos_broadcast", { id: sosId });
+      return sighting;
+    },
     async sightings(sosId: string, userId: string) {
       if (!(await sosRepository.owned(sosId, userId)))
         throw new HttpError(404, "Không tìm thấy báo cáo SOS của bạn");

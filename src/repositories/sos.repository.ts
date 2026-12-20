@@ -15,7 +15,17 @@ export async function createSosSighting(
   if (!alert) throw new HttpError(404, "Báo cáo SOS không còn hoạt động");
   if (alert.authorId === reporterId)
     throw new HttpError(400, "Bạn không thể báo đã thấy thú cưng của mình");
-  return tx.sosSighting.create({ data: { sosId, reporterId, ...data } });
+  const sighting = await tx.sosSighting.create({ data: { sosId, reporterId, ...data } });
+  await tx.appNotification.create({
+    data: {
+      userId: alert.authorId,
+      kind: "SOS_SIGHTING",
+      title: "Có người báo đã thấy thú cưng của bạn",
+      body: data.note.slice(0, 140),
+      referenceId: sosId,
+    },
+  });
+  return sighting;
 }
 export const sosRepository = {
   sightingCreate(sosId: string, reporterId: string, data: SightingInput) {

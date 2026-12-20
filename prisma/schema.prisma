@@ -28,6 +28,7 @@ model User {
   savedPosts   SavedPost[]
   sosReports   SosAlert[]
   sosSightings SosSighting[]
+  notifications AppNotification[]
   sentMessages ChatMessage[] @relation("SentMessages")
   chatMembers  ChatMember[]
 
@@ -199,6 +200,22 @@ model SosSighting {
 
   @@index([sosId, createdAt])
   @@map("sos_sightings")
+}
+
+model AppNotification {
+  id          String    @id @default(uuid())
+  userId      String
+  kind        String
+  title       String
+  body        String
+  referenceId String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("app_notifications")
 }
 
 enum LogType {

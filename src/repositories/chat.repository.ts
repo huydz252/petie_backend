@@ -85,6 +85,29 @@ export const chatRepository = {
     const items = messages.slice(0, page.limit);
     return { items, nextCursor: hasMore ? items.at(-1)!.id : null };
   },
-  createMessage: (roomId: string, senderId: string, content: string, mediaUrl?: string) =>
-    db.chatMessage.create({ data: { roomId, senderId, content, mediaUrl } }),
+  createMessage: (
+    roomId: string,
+    senderId: string,
+    content: string,
+    mediaUrl?: string,
+    memberIds: string[] = [],
+  ) =>
+    db.$transaction(async (tx) => {
+      const message = await tx.chatMessage.create({
+        data: { roomId, senderId, content, mediaUrl },
+      });
+      const recipients = memberIds.filter((id) => id !== senderId);
+      if (recipients.length > 0) {
+        await tx.appNotification.createMany({
+          data: recipients.map((userId) => ({
+            userId,
+            kind: "CHAT_MESSAGE",
+            title: "Bạn có tin nhắn mới",
+            body: content.trim().slice(0, 140) || "Đã gửi một ảnh hoặc video",
+            referenceId: roomId,
+          })),
+        });
+      }
+      return message;
+    }),
 };

@@ -62,6 +62,7 @@ export function createChatService(events: RealtimeEvents) {
         userId,
         input.content,
         input.mediaUrl,
+        memberIds,
       );
       events.message(roomId, message, memberIds);
       return message;
