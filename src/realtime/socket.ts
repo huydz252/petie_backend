@@ -39,7 +39,12 @@ export function createRealtime(http: HttpServer, config: AppConfig, tokens: Toke
     socket.on("send_message", async (value: unknown, ack?: (data: unknown) => void) => {
       try {
         const data = socketMessageSchema.parse(value);
-        ack?.(await chat.send(data.roomId, socket.data.userId, { content: data.content }));
+        ack?.(
+          await chat.send(data.roomId, socket.data.userId, {
+            content: data.content,
+            mediaUrl: data.mediaUrl,
+          }),
+        );
       } catch {
         ack?.({ error: "Cannot send message" });
       }

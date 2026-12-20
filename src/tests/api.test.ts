@@ -13,6 +13,7 @@ import { sosRepository } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
 import { searchRepository } from "../repositories/search.repository.js";
 import { mediaUrl } from "../schemas/common.schema.js";
+import { socketMessageSchema } from "../schemas/chat.schema.js";
 import type { AppConfig } from "../config/environment.js";
 
 const config: AppConfig = {
@@ -448,4 +449,13 @@ test("HTTP media URLs must match the configured origin exactly", () => {
     if (previous === undefined) delete process.env.PUBLIC_URL;
     else process.env.PUBLIC_URL = previous;
   }
+});
+
+test("realtime chat accepts media-only messages with the same validation as HTTP", () => {
+  assert.deepEqual(
+    socketMessageSchema.parse({ roomId: "room-1", mediaUrl: "https://cdn.example/pet.mp4" }),
+    { roomId: "room-1", content: "", mediaUrl: "https://cdn.example/pet.mp4" },
+  );
+  assert.equal(socketMessageSchema.safeParse({ roomId: "room-1", content: "  " }).success, false);
+  assert.equal(socketMessageSchema.safeParse({ roomId: "", content: "Hello" }).success, false);
 });
