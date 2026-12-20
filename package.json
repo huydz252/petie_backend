@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "test": "tsx --test src/tests/geolocation.test.ts src/tests/cors-policy.test.ts src/tests/s3.test.ts src/tests/api.test.ts",
+    "test": "tsx --test src/tests/geolocation.test.ts src/tests/cors-policy.test.ts src/tests/s3.test.ts src/tests/api.test.ts src/tests/realtime.test.ts",
     "s3:check": "tsx src/scripts/check-s3.ts",
     "format": "prettier --write src .prettierrc.json",
     "format:check": "prettier --check src .prettierrc.json"
@@ -37,6 +37,7 @@
     "@types/node": "^22.15.0",
     "prettier": "^3.9.10",
     "prisma": "6.19.0",
+    "socket.io-client": "4.8.1",
     "tsx": "^4.19.0",
     "typescript": "^5.8.3"
   }
