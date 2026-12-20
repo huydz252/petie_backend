@@ -14,6 +14,8 @@ import { chatRepository } from "../repositories/chat.repository.js";
 import { searchRepository } from "../repositories/search.repository.js";
 import { mediaUrl } from "../schemas/common.schema.js";
 import { socketMessageSchema } from "../schemas/chat.schema.js";
+import { Prisma } from "@prisma/client";
+import { withSerializableRetry } from "../shared/prisma-retry.js";
 import type { AppConfig } from "../config/environment.js";
 
 const config: AppConfig = {
@@ -480,4 +482,25 @@ test("realtime chat accepts media-only messages with the same validation as HTTP
   );
   assert.equal(socketMessageSchema.safeParse({ roomId: "room-1", content: "  " }).success, false);
   assert.equal(socketMessageSchema.safeParse({ roomId: "", content: "Hello" }).success, false);
+});
+
+test("serializable writes retry only transaction conflicts", async () => {
+  const conflict = new Prisma.PrismaClientKnownRequestError("Write conflict", {
+    code: "P2034",
+    clientVersion: "6.19.0",
+  });
+  let attempts = 0;
+  const result = await withSerializableRetry(async () => {
+    if (++attempts < 3) throw conflict;
+    return "saved";
+  });
+  assert.equal(result, "saved");
+  assert.equal(attempts, 3);
+  await assert.rejects(
+    () =>
+      withSerializableRetry(async () => {
+        throw new Error("Other error");
+      }),
+    /Other error/,
+  );
 });

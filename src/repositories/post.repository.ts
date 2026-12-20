@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { db, safeUser } from "./database.js";
 import { HttpError } from "../shared/http-error.js";
+import { withSerializableRetry } from "../shared/prisma-retry.js";
 import type {
   CommentsPageInput,
   FeedInput,
@@ -62,19 +63,21 @@ export const postRepository = {
     return db.post.delete({ where: { id: postId } });
   },
   toggleLike(postId: string, userId: string) {
-    return db.$transaction(
-      async (tx) => {
-        const old = await tx.like.findUnique({ where: { postId_userId: { postId, userId } } });
-        if (old) {
-          await tx.like.delete({ where: { postId_userId: { postId, userId } } });
-          await tx.post.update({ where: { id: postId }, data: { likeCount: { decrement: 1 } } });
-        } else {
-          await tx.like.create({ data: { postId, userId } });
-          await tx.post.update({ where: { id: postId }, data: { likeCount: { increment: 1 } } });
-        }
-        return { liked: !old };
-      },
-      { isolationLevel: "Serializable" },
+    return withSerializableRetry(() =>
+      db.$transaction(
+        async (tx) => {
+          const old = await tx.like.findUnique({ where: { postId_userId: { postId, userId } } });
+          if (old) {
+            await tx.like.delete({ where: { postId_userId: { postId, userId } } });
+            await tx.post.update({ where: { id: postId }, data: { likeCount: { decrement: 1 } } });
+          } else {
+            await tx.like.create({ data: { postId, userId } });
+            await tx.post.update({ where: { id: postId }, data: { likeCount: { increment: 1 } } });
+          }
+          return { liked: !old };
+        },
+        { isolationLevel: "Serializable" },
+      ),
     );
   },
   comment(postId: string, userId: string, content: string) {
@@ -130,20 +133,22 @@ export const postRepository = {
     });
   },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
-    return db.$transaction(
-      async (tx) => {
-        const comment = await tx.comment.findFirst({ where: { id: commentId, postId } });
-        if (!comment) throw new HttpError(404, "Không tìm thấy bình luận");
-        const where = { commentId_userId: { commentId, userId } };
-        const old = await tx.commentLike.findUnique({ where });
-        if (old) await tx.commentLike.delete({ where });
-        else await tx.commentLike.create({ data: { commentId, userId } });
-        return {
-          liked: !old,
-          likeCount: await tx.commentLike.count({ where: { commentId } }),
-        };
-      },
-      { isolationLevel: "Serializable" },
+    return withSerializableRetry(() =>
+      db.$transaction(
+        async (tx) => {
+          const comment = await tx.comment.findFirst({ where: { id: commentId, postId } });
+          if (!comment) throw new HttpError(404, "Không tìm thấy bình luận");
+          const where = { commentId_userId: { commentId, userId } };
+          const old = await tx.commentLike.findUnique({ where });
+          if (old) await tx.commentLike.delete({ where });
+          else await tx.commentLike.create({ data: { commentId, userId } });
+          return {
+            liked: !old,
+            likeCount: await tx.commentLike.count({ where: { commentId } }),
+          };
+        },
+        { isolationLevel: "Serializable" },
+      ),
     );
   },
 };
