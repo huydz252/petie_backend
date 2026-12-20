@@ -256,16 +256,33 @@ test("HTTP contracts remain compatible after separating backend layers", async (
               ],
               messages: [{ content: "Tin mới", createdAt: new Date("2026-12-03T00:00:00Z") }],
             },
+            {
+              id: "video",
+              createdAt: new Date("2026-12-01T00:00:00Z"),
+              members: [member("contract-user", "Bạn"), member("friend-3", "Bình")],
+              messages: [
+                {
+                  content: "",
+                  mediaUrl: "https://petie.example/video.mp4?download=1",
+                  createdAt: new Date("2026-12-04T00:00:00Z"),
+                },
+              ],
+            },
           ] as Awaited<ReturnType<typeof chatRepository.rooms>>,
       );
       const response = await request("/api/v1/chat/rooms");
       assert.equal(response.status, 200);
-      const rooms = (await response.json()) as { id: string; avatarUrl: string | null }[];
+      const rooms = (await response.json()) as {
+        id: string;
+        avatarUrl: string | null;
+        lastMessage: string;
+      }[];
       assert.deepEqual(
         rooms.map((room) => room.id),
-        ["newer", "older"],
+        ["video", "newer", "older"],
       );
-      assert.equal(rooms[0].avatarUrl, "https://petie.example/lan.jpg");
+      assert.equal(rooms[0].lastMessage, "Đã gửi video");
+      assert.equal(rooms[1].avatarUrl, "https://petie.example/lan.jpg");
     });
     await t.test("starting a chat requires a real recipient", async () => {
       mock.method(userRepository, "exists", async () => null);

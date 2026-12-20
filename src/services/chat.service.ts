@@ -22,12 +22,20 @@ export function createChatService(events: RealtimeEvents) {
       return (await chatRepository.rooms(userId))
         .map((room) => {
           const other = room.members.find((member) => member.userId !== userId)?.user;
+          const latest = room.messages[0];
+          const lastMessage =
+            latest?.content ||
+            (latest?.mediaUrl
+              ? latest.mediaUrl.split("?")[0].toLowerCase().endsWith(".mp4")
+                ? "Đã gửi video"
+                : "Đã gửi ảnh"
+              : "");
           return {
             id: room.id,
             name: other?.fullName ?? "Trò chuyện",
             avatarUrl: other?.avatarUrl ?? null,
-            lastMessage: room.messages[0]?.content ?? "",
-            lastMessageAt: room.messages[0]?.createdAt ?? room.createdAt,
+            lastMessage,
+            lastMessageAt: latest?.createdAt ?? room.createdAt,
           };
         })
         .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
