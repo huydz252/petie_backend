@@ -27,6 +27,7 @@ model User {
   likes        Like[]
   savedPosts   SavedPost[]
   sosReports   SosAlert[]
+  sosSightings SosSighting[]
   sentMessages ChatMessage[] @relation("SentMessages")
   chatMembers  ChatMember[]
 
@@ -178,8 +179,26 @@ model SosAlert {
   pet    Pet   @relation(fields: [petId], references: [id], onDelete: Cascade)
   author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
   post   Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  sightings SosSighting[]
 
   @@map("sos_alerts")
+}
+
+model SosSighting {
+  id         String   @id @default(uuid())
+  sosId      String
+  reporterId String
+  latitude   Float
+  longitude  Float
+  note       String
+  photoUrl   String?
+  createdAt  DateTime @default(now())
+
+  sos      SosAlert @relation(fields: [sosId], references: [id], onDelete: Cascade)
+  reporter User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([sosId, createdAt])
+  @@map("sos_sightings")
 }
 
 enum LogType {

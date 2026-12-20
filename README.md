@@ -68,6 +68,8 @@ Các route dưới đây dùng tiền tố `/api/v1` và yêu cầu access token
 | `PUT /chat/rooms/:roomId/read` | Đánh dấu phòng đã đọc; trả về `readAt` |
 | `PATCH /medical/:id` | Sửa một hoặc nhiều trường của hồ sơ y tế thuộc thú cưng của mình |
 | `DELETE /medical/:id` | Xóa hồ sơ y tế thuộc thú cưng của mình; trả về `{ "ok": true }` |
+| `POST /sos/:sosId/sightings` | Người khác gửi vị trí GPS, ghi chú và ảnh tùy chọn khi thấy thú cưng; SOS phải còn hoạt động |
+| `GET /sos/:sosId/sightings` | Chỉ chủ SOS xem được vị trí và ảnh của các tin báo |
 
 `POST /posts/:postId/comments` và `PATCH /posts/:postId/comments/:commentId` trả về bình luận có `user`, `likeCount`, `likedByMe`. Tin nhắn gửi bằng HTTP hoặc sự kiện Socket.IO `send_message` đều nhận `content` và `mediaUrl`; chỉ cần có một trong hai. Khi kết nối Socket.IO bằng access token, server tự đăng ký kênh riêng của người dùng và phát `new_message` đến các thành viên cuộc trò chuyện, không cần gọi `join_room` để nhận tin nhắn mới.
 
@@ -82,3 +84,5 @@ Script deploy/update-s3-low-memory.sh đã cập nhật sang đường dẫn tes
 Migration `202612200002_comment_replies` thêm liên kết trả lời bình luận. Trên EC2 cần pull mã mới, chạy `npx prisma migrate deploy`, build và khởi động lại backend trước khi dùng giao diện trả lời.
 
 Migration `202612200003_saved_posts` thêm bảng bài viết đã lưu theo tài khoản. Cần triển khai migration này trước khi dùng API lưu bài viết.
+
+Migration `202612200004_sos_sightings` thêm tin báo đã thấy. Vị trí chính xác của tin báo chỉ được trả qua API cho chủ SOS, không xuất hiện trong danh sách SOS công khai.

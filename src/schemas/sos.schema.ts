@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { latitude, longitude, text } from "./common.schema.js";
+import { latitude, longitude, text, mediaUrl } from "./common.schema.js";
 export const sosSchema = z.object({
   petId: z.string(),
   lostLatitude: latitude,
@@ -14,6 +14,13 @@ export const nearbySchema = z.object({
   radius: z.coerce.number().positive().max(100).default(5),
 });
 export const resolveSchema = z.object({ status: z.enum(["FOUND", "CANCELLED"]).default("FOUND") });
+export const sightingSchema = z.object({
+  latitude,
+  longitude,
+  note: text.max(2000),
+  photoUrl: mediaUrl.optional(),
+});
 export type SosInput = z.infer<typeof sosSchema>;
 export type NearbyInput = z.infer<typeof nearbySchema>;
 export type ResolveStatus = z.infer<typeof resolveSchema>["status"];
+export type SightingInput = z.infer<typeof sightingSchema>;

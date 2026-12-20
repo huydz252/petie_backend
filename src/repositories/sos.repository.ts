@@ -1,6 +1,33 @@
-import { db } from "./database.js";
-import type { SosInput, NearbyInput, ResolveStatus } from "../schemas/sos.schema.js";
+import { db, safeUser } from "./database.js";
+import { HttpError } from "../shared/http-error.js";
+import type { Prisma } from "@prisma/client";
+import type { SosInput, NearbyInput, ResolveStatus, SightingInput } from "../schemas/sos.schema.js";
+export async function createSosSighting(
+  tx: Prisma.TransactionClient,
+  sosId: string,
+  reporterId: string,
+  data: SightingInput,
+) {
+  const alert = await tx.sosAlert.findFirst({
+    where: { id: sosId, status: "MISSING" },
+    select: { authorId: true },
+  });
+  if (!alert) throw new HttpError(404, "Báo cáo SOS không còn hoạt động");
+  if (alert.authorId === reporterId)
+    throw new HttpError(400, "Bạn không thể báo đã thấy thú cưng của mình");
+  return tx.sosSighting.create({ data: { sosId, reporterId, ...data } });
+}
 export const sosRepository = {
+  sightingCreate(sosId: string, reporterId: string, data: SightingInput) {
+    return db.$transaction((tx) => createSosSighting(tx, sosId, reporterId, data));
+  },
+  sightings(sosId: string) {
+    return db.sosSighting.findMany({
+      where: { sosId },
+      orderBy: { createdAt: "desc" },
+      include: { reporter: { select: safeUser } },
+    });
+  },
   create(authorId: string, data: SosInput) {
     return db.$transaction(async (tx) => {
       await tx.pet.update({ where: { id: data.petId }, data: { isMissing: true } });

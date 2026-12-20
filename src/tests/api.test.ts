@@ -16,6 +16,7 @@ import {
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
+import { createSosSighting } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
 import { findOrCreateDirectRoom } from "../repositories/chat.repository.js";
 import { createChatService } from "../services/chat.service.js";
@@ -443,6 +444,31 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         400,
       );
     });
+    await t.test(
+      "SOS sighting routes validate coordinates and protect owner-only reports",
+      async () => {
+        mock.method(
+          sosRepository,
+          "sightingCreate",
+          async (_sosId: string, userId: string, input: { latitude: number }) => ({
+            id: "sighting-1",
+            reporterId: userId,
+            latitude: input.latitude,
+          }),
+        );
+        const path = "/api/v1/sos/alert-1/sightings";
+        const body = { latitude: 10.7, longitude: 106.6, note: "Đã thấy bé" };
+        assert.equal((await request(path, "POST", body, false)).status, 401);
+        assert.equal((await request(path, "POST", { ...body, latitude: 999 })).status, 400);
+        const response = await request(path, "POST", body);
+        assert.equal(response.status, 201);
+        assert.equal(
+          ((await response.json()) as { reporterId: string }).reporterId,
+          "contract-user",
+        );
+        assert.equal((await request(path)).status, 404);
+      },
+    );
     await t.test("medical edits and deletes validate input and ownership", async () => {
       let owned = false;
       let updatedTitle = "";
@@ -836,6 +862,34 @@ test("a reply must reference a comment in the same post", async () => {
     },
   );
   assert.equal(reply.parentId, "parent-1");
+  assert.equal(created, true);
+});
+
+test("SOS sighting rejects resolved alerts and reports from their owner", async () => {
+  let authorId: string | null = null;
+  let created = false;
+  const tx = {
+    sosAlert: { findFirst: async () => (authorId == null ? null : { authorId }) },
+    sosSighting: {
+      create: async () => {
+        created = true;
+        return { id: "sighting-1" };
+      },
+    },
+  } as unknown as Prisma.TransactionClient;
+  const data = { latitude: 10.7, longitude: 106.6, note: "Tôi đã nhìn thấy bé" };
+  await assert.rejects(
+    createSosSighting(tx, "alert-1", "reporter", data),
+    (error: unknown) => error instanceof HttpError && error.status === 404,
+  );
+  authorId = "reporter";
+  await assert.rejects(
+    createSosSighting(tx, "alert-1", "reporter", data),
+    (error: unknown) => error instanceof HttpError && error.status === 400,
+  );
+  assert.equal(created, false);
+  authorId = "owner";
+  await createSosSighting(tx, "alert-1", "reporter", data);
   assert.equal(created, true);
 });
 
