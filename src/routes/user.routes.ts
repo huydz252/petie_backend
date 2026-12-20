@@ -7,6 +7,7 @@ import {
   profilePageSchema,
 } from "../schemas/user.schema.js";
 import { userService } from "../services/user.service.js";
+import { followService } from "../services/follow.service.js";
 export function userRoutes() {
   const router = Router();
   router.get(
@@ -16,6 +17,24 @@ export function userRoutes() {
   router.get(
     "/users/:id/profile",
     asyncHandler(async (req, res) => res.json(await userService.profile(req.params.id))),
+  );
+  router.get(
+    "/users/:id/follow",
+    asyncHandler(async (req, res) =>
+      res.json(await followService.state(userId(req), req.params.id)),
+    ),
+  );
+  router.put(
+    "/users/:id/follow",
+    asyncHandler(async (req, res) =>
+      res.json(await followService.follow(userId(req), req.params.id)),
+    ),
+  );
+  router.delete(
+    "/users/:id/follow",
+    asyncHandler(async (req, res) =>
+      res.json(await followService.unfollow(userId(req), req.params.id)),
+    ),
   );
   router.get(
     "/users/:id/posts",

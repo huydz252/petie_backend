@@ -16,6 +16,7 @@ import {
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { notificationRepository } from "../repositories/notification.repository.js";
+import { followRepository } from "../repositories/follow.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { createSosSighting } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
@@ -265,6 +266,43 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal("email" in result, false);
       profile = null;
       assert.equal((await request(path)).status, 404);
+    });
+    await t.test("follow endpoints require login and target a different account", async () => {
+      let exists = true;
+      let following = false;
+      mock.method(userRepository, "exists", async () => (exists ? { id: "friend-1" } : null));
+      mock.method(followRepository, "state", async (_viewerId: string, targetId: string) => {
+        assert.ok(["friend-1", "contract-user"].includes(targetId));
+        return {
+          followerCount: following ? 1 : 0,
+          followingCount: 0,
+          isFollowing: targetId === "friend-1" && following,
+        };
+      });
+      mock.method(followRepository, "follow", async (viewerId: string, targetId: string) => {
+        assert.equal(viewerId, "contract-user");
+        assert.equal(targetId, "friend-1");
+        following = true;
+        return {} as Awaited<ReturnType<typeof followRepository.follow>>;
+      });
+      mock.method(followRepository, "unfollow", async () => {
+        following = false;
+        return { count: 1 };
+      });
+      const path = "/api/v1/users/friend-1/follow";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      assert.equal((await request(path, "PUT", undefined, false)).status, 401);
+      assert.deepEqual(await (await request(path)).json(), {
+        followerCount: 0,
+        followingCount: 0,
+        isFollowing: false,
+      });
+      assert.equal((await (await request(path, "PUT")).json()).isFollowing, true);
+      assert.equal((await (await request(path, "DELETE")).json()).isFollowing, false);
+      assert.equal((await request("/api/v1/users/contract-user/follow", "PUT")).status, 400);
+      assert.equal((await request("/api/v1/users/contract-user/follow")).status, 200);
+      exists = false;
+      assert.equal((await request(path, "PUT")).status, 404);
     });
     await t.test("public profile posts can be paged without exposing private fields", async () => {
       let ownerExists = true;

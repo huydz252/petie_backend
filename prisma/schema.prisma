@@ -29,6 +29,8 @@ model User {
   sosReports   SosAlert[]
   sosSightings SosSighting[]
   notifications AppNotification[]
+  following    Follow[] @relation("Following")
+  followers    Follow[] @relation("Followers")
   sentMessages ChatMessage[] @relation("SentMessages")
   chatMembers  ChatMember[]
 
@@ -216,6 +218,19 @@ model AppNotification {
 
   @@index([userId, createdAt])
   @@map("app_notifications")
+}
+
+model Follow {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("Followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId, createdAt])
+  @@map("follows")
 }
 
 enum LogType {
