@@ -1,6 +1,11 @@
 import { Router } from "express";
 import { asyncHandler, userId } from "../shared/http.js";
-import { locationSchema, fcmSchema, profileSchema } from "../schemas/user.schema.js";
+import {
+  locationSchema,
+  fcmSchema,
+  profileSchema,
+  userPostsSchema,
+} from "../schemas/user.schema.js";
 import { userService } from "../services/user.service.js";
 export function userRoutes() {
   const router = Router();
@@ -11,6 +16,12 @@ export function userRoutes() {
   router.get(
     "/users/:id/profile",
     asyncHandler(async (req, res) => res.json(await userService.profile(req.params.id))),
+  );
+  router.get(
+    "/users/:id/posts",
+    asyncHandler(async (req, res) =>
+      res.json(await userService.posts(req.params.id, userPostsSchema.parse(req.query))),
+    ),
   );
   router.patch(
     "/users/me",

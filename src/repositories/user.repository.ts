@@ -1,5 +1,5 @@
 import { db, safeUser } from "./database.js";
-import type { LocationInput, ProfileInput } from "../schemas/user.schema.js";
+import type { LocationInput, ProfileInput, UserPostsInput } from "../schemas/user.schema.js";
 export const userRepository = {
   create: (email: string, passwordHash: string, fullName: string) =>
     db.user.create({ data: { email, passwordHash, fullName }, select: safeUser }),
@@ -32,6 +32,27 @@ export const userRepository = {
         },
       },
     }),
+  async posts(id: string, query: UserPostsInput) {
+    const where = { authorId: id };
+    const [items, total] = await Promise.all([
+      db.post.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+        select: {
+          id: true,
+          caption: true,
+          mediaUrls: true,
+          likeCount: true,
+          commentCount: true,
+          createdAt: true,
+        },
+      }),
+      db.post.count({ where }),
+    ]);
+    return { items, total };
+  },
   updateProfile: (id: string, data: ProfileInput) =>
     db.user.update({
       where: { id },

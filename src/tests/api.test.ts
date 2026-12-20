@@ -210,6 +210,49 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       profile = null;
       assert.equal((await request(path)).status, 404);
     });
+    await t.test("public profile posts can be paged without exposing private fields", async () => {
+      let ownerExists = true;
+      let page = 0;
+      let limit = 0;
+      mock.method(userRepository, "exists", async () => (ownerExists ? { id: "friend-1" } : null));
+      mock.method(
+        userRepository,
+        "posts",
+        async (_id: string, query: { page: number; limit: number }) => {
+          page = query.page;
+          limit = query.limit;
+          return {
+            items: [
+              {
+                id: "post-2",
+                caption: "Milo",
+                mediaUrls: [],
+                likeCount: 4,
+                commentCount: 2,
+                createdAt: new Date("2026-12-20T00:00:00Z"),
+              },
+            ],
+            total: 31,
+          } as Awaited<ReturnType<typeof userRepository.posts>>;
+        },
+      );
+      const path = "/api/v1/users/friend-1/posts?page=2&limit=20";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      assert.deepEqual({ page, limit }, { page: 2, limit: 20 });
+      const result = (await response.json()) as {
+        items: Record<string, unknown>[];
+        page: number;
+        total: number;
+      };
+      assert.equal(result.total, 31);
+      assert.equal(result.items[0].id, "post-2");
+      assert.equal("authorId" in result.items[0], false);
+      assert.equal((await request("/api/v1/users/friend-1/posts?page=0")).status, 400);
+      ownerExists = false;
+      assert.equal((await request(path)).status, 404);
+    });
     await t.test("editing a post cannot remove its last content", async () => {
       let existing = { caption: "Bài viết", mediaUrls: [] as string[] };
       let updates = 0;
