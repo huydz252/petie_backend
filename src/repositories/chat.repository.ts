@@ -41,11 +41,15 @@ export const chatRepository = {
       where: { members: { some: { userId } } },
       include: {
         members: { include: { user: { select: safeUser } } },
-        messages: { take: 1, orderBy: { createdAt: "desc" } },
+        messages: { take: 1, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
       },
     }),
   messages: (roomId: string) =>
-    db.chatMessage.findMany({ where: { roomId }, orderBy: { createdAt: "desc" }, take: 100 }),
+    db.chatMessage.findMany({
+      where: { roomId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 100,
+    }),
   async messagePage(roomId: string, page: MessagesPageInput) {
     if (page.cursor) {
       const cursor = await db.chatMessage.findFirst({

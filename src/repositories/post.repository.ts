@@ -13,7 +13,7 @@ const postInclude = {
   taggedPets: { include: { pet: true } },
   comments: {
     take: 30,
-    orderBy: { createdAt: "desc" as const },
+    orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
     include: { user: { select: safeUser } },
   },
 };
@@ -47,7 +47,7 @@ export const postRepository = {
       where,
       skip: (q.page - 1) * q.limit,
       take: q.limit,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
         ...postInclude,
         likes: { where: { userId } },

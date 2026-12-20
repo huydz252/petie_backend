@@ -14,7 +14,7 @@ export const userRepository = {
         ...safeUser,
         _count: { select: { posts: true, pets: true } },
         posts: {
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: 30,
           select: {
             id: true,
@@ -26,7 +26,7 @@ export const userRepository = {
           },
         },
         pets: {
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: 20,
           select: { id: true, name: true, species: true, avatarUrl: true },
         },
