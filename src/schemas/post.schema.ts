@@ -25,10 +25,15 @@ export const postUpdateSchema = z
   .object({
     caption: z.string().max(5000).optional(),
     mediaUrls: z.array(mediaUrl).max(10).optional(),
+    petIds: z.array(z.string()).max(10).optional(),
   })
-  .refine((value) => value.caption !== undefined || value.mediaUrls !== undefined, {
-    message: "Cần có nội dung để cập nhật",
-  });
+  .refine(
+    (value) =>
+      value.caption !== undefined || value.mediaUrls !== undefined || value.petIds !== undefined,
+    {
+      message: "Cần có nội dung để cập nhật",
+    },
+  );
 export type FeedInput = z.infer<typeof feedSchema>;
 export type PostInput = z.infer<typeof postSchema>;
 export type PostUpdate = z.infer<typeof postUpdateSchema>;

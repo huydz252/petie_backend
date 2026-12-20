@@ -37,6 +37,7 @@ export const postService = {
     const mediaUrls = data.mediaUrls === undefined ? existing.mediaUrls : data.mediaUrls;
     if (!caption?.trim() && mediaUrls.length === 0)
       throw new HttpError(400, "Bài viết cần nội dung hoặc ảnh");
+    if (data.petIds) for (const id of new Set(data.petIds)) await requireOwnedPet(id, userId);
     return postRepository.update(postId, data);
   },
   async remove(postId: string, userId: string) {

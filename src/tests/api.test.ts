@@ -233,6 +233,17 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       existing = { caption: "", mediaUrls: [] };
       assert.equal((await request(path, "PATCH", { mediaUrls: [] })).status, 400);
       assert.equal(updates, 2);
+      existing = { caption: "Bài viết", mediaUrls: [] };
+      mock.method(
+        petRepository,
+        "owned",
+        async (id: string) =>
+          (id === "pet-1" ? { id } : null) as Awaited<ReturnType<typeof petRepository.owned>>,
+      );
+      assert.equal((await request(path, "PATCH", { petIds: ["pet-1", "pet-1"] })).status, 200);
+      assert.equal(updates, 3);
+      assert.equal((await request(path, "PATCH", { petIds: ["foreign-pet"] })).status, 404);
+      assert.equal(updates, 3);
     });
     await t.test("inbox orders conversations by recent activity", async () => {
       const member = (userId: string, fullName: string, avatarUrl: string | null = null) => ({

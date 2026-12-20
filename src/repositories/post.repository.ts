@@ -68,7 +68,22 @@ export const postRepository = {
     return db.post.findFirst({ where: { id: postId, authorId } });
   },
   update(postId: string, data: PostUpdate) {
-    return db.post.update({ where: { id: postId }, data, include: postInclude });
+    const { petIds, ...fields } = data;
+    return db.post.update({
+      where: { id: postId },
+      data: {
+        ...fields,
+        ...(petIds === undefined
+          ? {}
+          : {
+              taggedPets: {
+                deleteMany: {},
+                create: [...new Set(petIds)].map((petId) => ({ petId })),
+              },
+            }),
+      },
+      include: postInclude,
+    });
   },
   remove(postId: string) {
     return db.post.delete({ where: { id: postId } });
