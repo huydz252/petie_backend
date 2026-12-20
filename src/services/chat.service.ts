@@ -46,14 +46,15 @@ export function createChatService(events: RealtimeEvents) {
       return chatRepository.messagePage(roomId, page);
     },
     async send(roomId: string, userId: string, input: MessageInput) {
-      await requireRoomMember(roomId, userId);
+      const memberIds = await chatRepository.memberIds(roomId);
+      if (!memberIds.includes(userId)) throw new HttpError(403, "Bạn không thuộc cuộc trò chuyện");
       const message = await chatRepository.createMessage(
         roomId,
         userId,
         input.content,
         input.mediaUrl,
       );
-      events.message(roomId, message);
+      events.message(roomId, message, memberIds);
       return message;
     },
   };

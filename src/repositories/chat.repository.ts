@@ -20,6 +20,10 @@ export async function findOrCreateDirectRoom(
 }
 
 export const chatRepository = {
+  memberIds: async (roomId: string) =>
+    (await db.chatMember.findMany({ where: { roomId }, select: { userId: true } })).map(
+      (member) => member.userId,
+    ),
   membership: (roomId: string, userId: string) =>
     db.chatMember.findUnique({
       where: {

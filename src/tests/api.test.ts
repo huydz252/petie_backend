@@ -13,6 +13,7 @@ import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { chatRepository } from "../repositories/chat.repository.js";
 import { findOrCreateDirectRoom } from "../repositories/chat.repository.js";
+import { createChatService } from "../services/chat.service.js";
 import { searchRepository } from "../repositories/search.repository.js";
 import { mediaUrl } from "../schemas/common.schema.js";
 import { socketMessageSchema } from "../schemas/chat.schema.js";
@@ -720,4 +721,31 @@ test("direct chat room lookup reuses the same room for either member order", asy
   const second = await findOrCreateDirectRoom(tx, "user-2", "user-1");
   assert.equal(second.id, first.id);
   assert.equal(rooms.length, 1);
+});
+
+test("new messages notify both chat members without a manual room join", async (t) => {
+  let members = ["sender", "recipient"];
+  const deliveries: { roomId: string; memberIds: string[] }[] = [];
+  t.mock.method(chatRepository, "memberIds", async () => members);
+  t.mock.method(
+    chatRepository,
+    "createMessage",
+    async (roomId: string, senderId: string, content: string) => ({
+      id: "message-1",
+      roomId,
+      senderId,
+      content,
+    }),
+  );
+  const service = createChatService({
+    broadcast() {},
+    message(roomId, _payload, memberIds) {
+      deliveries.push({ roomId, memberIds });
+    },
+  });
+  await service.send("room-1", "sender", { content: "Hello" });
+  assert.deepEqual(deliveries, [{ roomId: "room-1", memberIds: ["sender", "recipient"] }]);
+  members = ["recipient"];
+  await assert.rejects(() => service.send("room-1", "sender", { content: "No" }), { status: 403 });
+  assert.equal(deliveries.length, 1);
 });

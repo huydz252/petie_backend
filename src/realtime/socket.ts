@@ -12,8 +12,8 @@ export function createRealtime(http: HttpServer, config: AppConfig, tokens: Toke
     broadcast: (event, payload) => {
       io.emit(event, payload);
     },
-    message: (roomId, payload) => {
-      io.to(roomId).emit("new_message", payload);
+    message: (_roomId, payload, memberIds) => {
+      io.to(memberIds.map((id) => `user:${id}`)).emit("new_message", payload);
     },
   };
   const chat = createChatService(events);
@@ -26,6 +26,7 @@ export function createRealtime(http: HttpServer, config: AppConfig, tokens: Toke
     }
   });
   io.on("connection", (socket) => {
+    void socket.join(`user:${socket.data.userId}`);
     socket.on("join_room", async (value: unknown, ack?: (data: unknown) => void) => {
       try {
         const room = socketRoomSchema.parse(value);

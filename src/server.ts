@@ -14,7 +14,7 @@ const tokens = createTokenService(config);
 let realtime: ReturnType<typeof createRealtime>;
 const events: RealtimeEvents = {
   broadcast: (event, payload) => realtime.events.broadcast(event, payload),
-  message: (roomId, payload) => realtime.events.message(roomId, payload),
+  message: (roomId, payload, memberIds) => realtime.events.message(roomId, payload, memberIds),
 };
 const http = createServer(createApp(config, tokens, events));
 realtime = createRealtime(http, config, tokens);
