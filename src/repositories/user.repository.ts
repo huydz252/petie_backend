@@ -1,5 +1,5 @@
 import { db, safeUser } from "./database.js";
-import type { LocationInput, ProfileInput, UserPostsInput } from "../schemas/user.schema.js";
+import type { LocationInput, ProfileInput, ProfilePageInput } from "../schemas/user.schema.js";
 export const userRepository = {
   create: (email: string, passwordHash: string, fullName: string) =>
     db.user.create({ data: { email, passwordHash, fullName }, select: safeUser }),
@@ -32,7 +32,7 @@ export const userRepository = {
         },
       },
     }),
-  async posts(id: string, query: UserPostsInput) {
+  async posts(id: string, query: ProfilePageInput) {
     const where = { authorId: id };
     const [items, total] = await Promise.all([
       db.post.findMany({
@@ -50,6 +50,20 @@ export const userRepository = {
         },
       }),
       db.post.count({ where }),
+    ]);
+    return { items, total };
+  },
+  async pets(id: string, query: ProfilePageInput) {
+    const where = { ownerId: id };
+    const [items, total] = await Promise.all([
+      db.pet.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+        select: { id: true, name: true, species: true, avatarUrl: true },
+      }),
+      db.pet.count({ where }),
     ]);
     return { items, total };
   },

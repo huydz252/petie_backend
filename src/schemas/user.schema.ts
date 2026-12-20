@@ -6,7 +6,7 @@ export const locationSchema = z.object({
   fcmToken: z.string().max(4096).optional(),
 });
 export const fcmSchema = z.object({ fcmToken: z.string().min(1).max(4096) });
-export const userPostsSchema = z.object({
+export const profilePageSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -20,4 +20,4 @@ export const profileSchema = z
   });
 export type LocationInput = z.infer<typeof locationSchema>;
 export type ProfileInput = z.infer<typeof profileSchema>;
-export type UserPostsInput = z.infer<typeof userPostsSchema>;
+export type ProfilePageInput = z.infer<typeof profilePageSchema>;

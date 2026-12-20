@@ -4,7 +4,7 @@ import {
   locationSchema,
   fcmSchema,
   profileSchema,
-  userPostsSchema,
+  profilePageSchema,
 } from "../schemas/user.schema.js";
 import { userService } from "../services/user.service.js";
 export function userRoutes() {
@@ -20,7 +20,13 @@ export function userRoutes() {
   router.get(
     "/users/:id/posts",
     asyncHandler(async (req, res) =>
-      res.json(await userService.posts(req.params.id, userPostsSchema.parse(req.query))),
+      res.json(await userService.posts(req.params.id, profilePageSchema.parse(req.query))),
+    ),
+  );
+  router.get(
+    "/users/:id/pets",
+    asyncHandler(async (req, res) =>
+      res.json(await userService.pets(req.params.id, profilePageSchema.parse(req.query))),
     ),
   );
   router.patch(

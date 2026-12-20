@@ -253,6 +253,29 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       ownerExists = false;
       assert.equal((await request(path)).status, 404);
     });
+    await t.test("public profile pets can be paged", async () => {
+      let ownerExists = true;
+      let requestedPage = 0;
+      mock.method(userRepository, "exists", async () => (ownerExists ? { id: "friend-1" } : null));
+      mock.method(userRepository, "pets", async (_id: string, query: { page: number }) => {
+        requestedPage = query.page;
+        return {
+          items: [{ id: "pet-21", name: "Luna", species: "CAT", avatarUrl: null }],
+          total: 21,
+        } as Awaited<ReturnType<typeof userRepository.pets>>;
+      });
+      const path = "/api/v1/users/friend-1/pets?page=2";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      assert.equal(requestedPage, 2);
+      const result = (await response.json()) as { items: { name: string }[]; total: number };
+      assert.equal(result.items[0].name, "Luna");
+      assert.equal(result.total, 21);
+      assert.equal((await request("/api/v1/users/friend-1/pets?limit=51")).status, 400);
+      ownerExists = false;
+      assert.equal((await request(path)).status, 404);
+    });
     await t.test("editing a post cannot remove its last content", async () => {
       let existing = { caption: "Bài viết", mediaUrls: [] as string[] };
       let updates = 0;
