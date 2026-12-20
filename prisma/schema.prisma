@@ -197,9 +197,10 @@ model ChatRoom {
 }
 
 model ChatMember {
-  roomId   String
-  userId   String
-  joinedAt DateTime @default(now())
+  roomId     String
+  userId     String
+  joinedAt   DateTime @default(now())
+  lastReadAt DateTime @default(now())
 
   room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -219,5 +220,6 @@ model ChatMessage {
   room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
   sender User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
 
+  @@index([roomId, createdAt])
   @@map("chat_messages")
 }

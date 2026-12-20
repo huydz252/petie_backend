@@ -23,6 +23,7 @@ import { mediaUrl } from "../schemas/common.schema.js";
 import { socketMessageSchema } from "../schemas/chat.schema.js";
 import { Prisma } from "@prisma/client";
 import { withSerializableRetry } from "../shared/prisma-retry.js";
+import { HttpError } from "../shared/http-error.js";
 import type { AppConfig } from "../config/environment.js";
 
 const config: AppConfig = {
@@ -356,19 +357,39 @@ test("HTTP contracts remain compatible after separating backend layers", async (
             },
           ] as Awaited<ReturnType<typeof chatRepository.rooms>>,
       );
+      mock.method(chatRepository, "unreadCounts", async () => [
+        { roomId: "video", unreadCount: 2 },
+      ]);
       const response = await request("/api/v1/chat/rooms");
       assert.equal(response.status, 200);
       const rooms = (await response.json()) as {
         id: string;
         avatarUrl: string | null;
         lastMessage: string;
+        unreadCount: number;
       }[];
       assert.deepEqual(
         rooms.map((room) => room.id),
         ["video", "newer", "older"],
       );
       assert.equal(rooms[0].lastMessage, "Đã gửi video");
+      assert.equal(rooms[0].unreadCount, 2);
+      assert.equal(rooms[1].unreadCount, 0);
       assert.equal(rooms[1].avatarUrl, "https://petie.example/lan.jpg");
+    });
+    await t.test("marking chat as read requires login and room membership", async () => {
+      let allowed = true;
+      mock.method(chatRepository, "markRead", async () => {
+        if (!allowed) throw new HttpError(403, "Bạn không thuộc cuộc trò chuyện");
+        return { readAt: new Date("2026-12-20T00:00:00Z") };
+      });
+      const path = "/api/v1/chat/rooms/room-1/read";
+      assert.equal((await request(path, "PUT", undefined, false)).status, 401);
+      const response = await request(path, "PUT");
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).readAt, "2026-12-20T00:00:00.000Z");
+      allowed = false;
+      assert.equal((await request(path, "PUT")).status, 403);
     });
     await t.test("starting a chat requires a real recipient", async () => {
       mock.method(userRepository, "exists", async () => null);

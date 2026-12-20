@@ -44,6 +44,23 @@ export const chatRepository = {
         messages: { take: 1, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
       },
     }),
+  unreadCounts: (userId: string) =>
+    db.$queryRaw<{ roomId: string; unreadCount: number }[]>`
+      SELECT m."roomId", COUNT(*)::integer AS "unreadCount"
+      FROM "chat_messages" m
+      JOIN "chat_members" c ON c."roomId" = m."roomId" AND c."userId" = ${userId}
+      WHERE m."senderId" <> ${userId} AND m."createdAt" > c."lastReadAt"
+      GROUP BY m."roomId"
+    `,
+  async markRead(roomId: string, userId: string) {
+    const readAt = new Date();
+    const updated = await db.chatMember.updateMany({
+      where: { roomId, userId },
+      data: { lastReadAt: readAt },
+    });
+    if (updated.count === 0) throw new HttpError(403, "Bạn không thuộc cuộc trò chuyện");
+    return { readAt };
+  },
   messages: (roomId: string) =>
     db.chatMessage.findMany({
       where: { roomId },

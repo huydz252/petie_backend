@@ -16,6 +16,12 @@ export function chatRoutes(events: RealtimeEvents) {
     "/chat/rooms",
     asyncHandler(async (req, res) => res.json(await service.rooms(userId(req)))),
   );
+  router.put(
+    "/chat/rooms/:roomId/read",
+    asyncHandler(async (req, res) =>
+      res.json(await service.markRead(req.params.roomId, userId(req))),
+    ),
+  );
   router.get(
     "/chat/rooms/:roomId/messages",
     asyncHandler(async (req, res) =>

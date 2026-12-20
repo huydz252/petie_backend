@@ -61,12 +61,14 @@ Các route dưới đây dùng tiền tố `/api/v1` và yêu cầu access token
 | `GET /users/:id/posts?page=1&limit=20` | `items`, `page`, `total` để xem tiếp bài viết trên hồ sơ |
 | `GET /users/:id/pets?page=1&limit=20` | `items`, `page`, `total` để xem tiếp thú cưng trên hồ sơ |
 | `GET /search?q=...&page=1&limit=12` | `users`, `posts`, `page`, `hasMoreUsers`, `hasMorePosts` |
+| `GET /chat/rooms` | Danh sách phòng chat có `lastMessage`, `lastMessageAt`, `unreadCount` |
 | `GET /chat/rooms/:roomId/messages/page?limit=50&cursor=...` | `items`, `nextCursor` |
+| `PUT /chat/rooms/:roomId/read` | Đánh dấu phòng đã đọc; trả về `readAt` |
 
 `POST /posts/:postId/comments` và `PATCH /posts/:postId/comments/:commentId` trả về bình luận có `user`, `likeCount`, `likedByMe`. Tin nhắn gửi bằng HTTP hoặc sự kiện Socket.IO `send_message` đều nhận `content` và `mediaUrl`; chỉ cần có một trong hai. Khi kết nối Socket.IO bằng access token, server tự đăng ký kênh riêng của người dùng và phát `new_message` đến các thành viên cuộc trò chuyện, không cần gọi `join_room` để nhận tin nhắn mới.
 
 ## Triển khai
 
-Các thay đổi trong repo chưa tự triển khai lên EC2. Sau khi pull nhánh `qhuy` trên máy chủ, cần cài dependencies, sinh Prisma Client, chạy migration nếu có, build và khởi động lại PM2. Đường dẫn start vẫn là `dist/server.js`. Không commit `.env` hoặc private key.
+Các thay đổi trong repo chưa tự triển khai lên EC2. Sau khi pull nhánh `qhuy` trên máy chủ, cần cài dependencies, sinh Prisma Client, chạy migration, build và khởi động lại PM2. Migration `202612200001_chat_read_state` bổ sung mốc đã đọc cho từng thành viên chat; cần chạy migration này trước khi dùng API chat mới. Đường dẫn start vẫn là `dist/server.js`. Không commit `.env` hoặc private key.
 
 Script deploy/update-s3-low-memory.sh đã cập nhật sang đường dẫn test mới trong dist/tests/. Cấu hình máy EC2 hiện tại và S3 được mô tả trong deploy/S3.md. Không commit .env hoặc private key.

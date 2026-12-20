@@ -16,7 +16,12 @@ export function createChatService(events: RealtimeEvents) {
       return chatRepository.getOrCreateRoom(userId, otherId);
     },
     async rooms(userId: string) {
-      return (await chatRepository.rooms(userId))
+      const [rooms, unreadCounts] = await Promise.all([
+        chatRepository.rooms(userId),
+        chatRepository.unreadCounts(userId),
+      ]);
+      const unreadByRoom = new Map(unreadCounts.map((row) => [row.roomId, row.unreadCount]));
+      return rooms
         .map((room) => {
           const other = room.members.find((member) => member.userId !== userId)?.user;
           const latest = room.messages[0];
@@ -33,6 +38,7 @@ export function createChatService(events: RealtimeEvents) {
             avatarUrl: other?.avatarUrl ?? null,
             lastMessage,
             lastMessageAt: latest?.createdAt ?? room.createdAt,
+            unreadCount: unreadByRoom.get(room.id) ?? 0,
           };
         })
         .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime());
@@ -44,6 +50,9 @@ export function createChatService(events: RealtimeEvents) {
     async messagePage(roomId: string, userId: string, page: MessagesPageInput) {
       await requireRoomMember(roomId, userId);
       return chatRepository.messagePage(roomId, page);
+    },
+    markRead(roomId: string, userId: string) {
+      return chatRepository.markRead(roomId, userId);
     },
     async send(roomId: string, userId: string, input: MessageInput) {
       const memberIds = await chatRepository.memberIds(roomId);
