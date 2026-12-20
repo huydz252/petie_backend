@@ -11,6 +11,7 @@ import {
   postRepository,
   togglePostLike,
   deleteOwnedComment,
+  createPostComment,
 } from "../repositories/post.repository.js";
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
@@ -499,11 +500,12 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       mock.method(
         postRepository,
         "comment",
-        async (_postId: string, userId: string, content: string) => ({
+        async (_postId: string, userId: string, input: { content: string; parentId?: string }) => ({
           id: "comment-new",
           postId: "post-1",
           userId,
-          content,
+          content: input.content,
+          parentId: input.parentId ?? null,
           createdAt: new Date("2026-12-20T00:00:00Z"),
           user: { id: userId, fullName: "Petie Test", avatarUrl: null },
         }),
@@ -522,6 +524,19 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(comment.user.fullName, "Petie Test");
       assert.equal(comment.likeCount, 0);
       assert.equal(comment.likedByMe, false);
+      assert.equal(
+        (await request(path, "POST", { content: "Hi", parentId: "invalid" })).status,
+        400,
+      );
+      const reply = await request(path, "POST", {
+        content: "Trả lời",
+        parentId: "11111111-1111-4111-8111-111111111111",
+      });
+      assert.equal(reply.status, 201);
+      assert.equal(
+        ((await reply.json()) as { parentId: string }).parentId,
+        "11111111-1111-4111-8111-111111111111",
+      );
     });
     await t.test("comment likes require login and return persisted state", async () => {
       mock.method(postRepository, "toggleCommentLike", async () => ({ liked: true, likeCount: 2 }));
@@ -759,6 +774,42 @@ test("post likes return the persisted count", async () => {
       likeCount: 4,
     },
   );
+});
+
+test("a reply must reference a comment in the same post", async () => {
+  let created = false;
+  let foundInPost = false;
+  const tx = {
+    comment: {
+      findFirst: async (args: { where: { postId: string } }) =>
+        foundInPost && args.where.postId === "post-1" ? { id: "parent-1" } : null,
+      create: async (args: { data: { parentId?: string } }) => {
+        created = true;
+        return { id: "reply-1", ...args.data };
+      },
+    },
+    post: { update: async () => ({}) },
+  };
+  await assert.rejects(
+    createPostComment(tx as unknown as Prisma.TransactionClient, "post-1", "user-1", {
+      content: "Trả lời",
+      parentId: "parent-1",
+    }),
+    (error: unknown) => error instanceof HttpError && error.status === 404,
+  );
+  assert.equal(created, false);
+  foundInPost = true;
+  const reply = await createPostComment(
+    tx as unknown as Prisma.TransactionClient,
+    "post-1",
+    "user-1",
+    {
+      content: "Trả lời",
+      parentId: "parent-1",
+    },
+  );
+  assert.equal(reply.parentId, "parent-1");
+  assert.equal(created, true);
 });
 
 test("deleting a comment decrements its count only once", async () => {

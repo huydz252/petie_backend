@@ -38,6 +38,26 @@ export async function deleteOwnedComment(
   if (deleted.count === 0) throw new HttpError(404, "Không tìm thấy bình luận của bạn");
   await tx.post.update({ where: { id: postId }, data: { commentCount: { decrement: 1 } } });
 }
+export async function createPostComment(
+  tx: Prisma.TransactionClient,
+  postId: string,
+  userId: string,
+  input: { content: string; parentId?: string },
+) {
+  if (input.parentId) {
+    const parent = await tx.comment.findFirst({
+      where: { id: input.parentId, postId },
+      select: { id: true },
+    });
+    if (!parent) throw new HttpError(404, "Không tìm thấy bình luận được trả lời");
+  }
+  const comment = await tx.comment.create({
+    data: { postId, userId, content: input.content, parentId: input.parentId },
+    include: { user: { select: safeUser } },
+  });
+  await tx.post.update({ where: { id: postId }, data: { commentCount: { increment: 1 } } });
+  return comment;
+}
 export const postRepository = {
   async feed(userId: string, q: FeedInput) {
     const where: Prisma.PostWhereInput = q.species
@@ -105,15 +125,8 @@ export const postRepository = {
       }),
     );
   },
-  comment(postId: string, userId: string, content: string) {
-    return db.$transaction(async (tx) => {
-      const comment = await tx.comment.create({
-        data: { postId, userId, content },
-        include: { user: { select: safeUser } },
-      });
-      await tx.post.update({ where: { id: postId }, data: { commentCount: { increment: 1 } } });
-      return comment;
-    });
+  comment(postId: string, userId: string, input: { content: string; parentId?: string }) {
+    return db.$transaction((tx) => createPostComment(tx, postId, userId, input));
   },
   async comments(postId: string, userId: string, page: CommentsPageInput) {
     if (page.cursor) {

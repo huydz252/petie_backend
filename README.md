@@ -69,8 +69,12 @@ Các route dưới đây dùng tiền tố `/api/v1` và yêu cầu access token
 
 `POST /posts/:postId/comments` và `PATCH /posts/:postId/comments/:commentId` trả về bình luận có `user`, `likeCount`, `likedByMe`. Tin nhắn gửi bằng HTTP hoặc sự kiện Socket.IO `send_message` đều nhận `content` và `mediaUrl`; chỉ cần có một trong hai. Khi kết nối Socket.IO bằng access token, server tự đăng ký kênh riêng của người dùng và phát `new_message` đến các thành viên cuộc trò chuyện, không cần gọi `join_room` để nhận tin nhắn mới.
 
+Để trả lời một bình luận, gửi thêm `parentId` (UUID của bình luận thuộc cùng bài viết) trong `POST /posts/:postId/comments`. Phản hồi và danh sách bình luận chứa `parentId` để giao diện hiển thị luồng trả lời.
+
 ## Triển khai
 
 Các thay đổi trong repo chưa tự triển khai lên EC2. Sau khi pull nhánh `qhuy` trên máy chủ, cần cài dependencies, sinh Prisma Client, chạy migration, build và khởi động lại PM2. Migration `202612200001_chat_read_state` bổ sung mốc đã đọc cho từng thành viên chat; cần chạy migration này trước khi dùng API chat mới. Đường dẫn start vẫn là `dist/server.js`. Không commit `.env` hoặc private key.
 
 Script deploy/update-s3-low-memory.sh đã cập nhật sang đường dẫn test mới trong dist/tests/. Cấu hình máy EC2 hiện tại và S3 được mô tả trong deploy/S3.md. Không commit .env hoặc private key.
+
+Migration `202612200002_comment_replies` thêm liên kết trả lời bình luận. Trên EC2 cần pull mã mới, chạy `npx prisma migrate deploy`, build và khởi động lại backend trước khi dùng giao diện trả lời.

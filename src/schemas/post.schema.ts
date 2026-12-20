@@ -16,7 +16,7 @@ export const postSchema = z
     (v) => Boolean(v.caption?.trim()) || v.mediaUrls.length > 0,
     "Bài viết cần nội dung hoặc ảnh",
   );
-export const commentSchema = z.object({ content: text });
+export const commentSchema = z.object({ content: text, parentId: z.string().uuid().optional() });
 export const commentsPageSchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(30),
   cursor: z.string().min(1).optional(),

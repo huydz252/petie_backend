@@ -7,6 +7,9 @@ import type {
   PostInput,
   PostUpdate,
 } from "../schemas/post.schema.js";
+import type { z } from "zod";
+import type { commentSchema } from "../schemas/post.schema.js";
+type CommentInput = z.infer<typeof commentSchema>;
 export const postService = {
   async feed(userId: string, q: FeedInput) {
     const { posts, total } = await postRepository.feed(userId, q);
@@ -46,8 +49,8 @@ export const postService = {
     await postRepository.remove(postId);
   },
   toggleLike: postRepository.toggleLike,
-  async comment(postId: string, userId: string, content: string) {
-    const comment = await postRepository.comment(postId, userId, content);
+  async comment(postId: string, userId: string, input: CommentInput) {
+    const comment = await postRepository.comment(postId, userId, input);
     return { ...comment, likedByMe: false, likeCount: 0 };
   },
   deleteComment(postId: string, commentId: string, userId: string) {

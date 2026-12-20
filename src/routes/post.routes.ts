@@ -49,11 +49,7 @@ export function postRoutes() {
       res
         .status(201)
         .json(
-          await postService.comment(
-            req.params.postId,
-            userId(req),
-            commentSchema.parse(req.body).content,
-          ),
+          await postService.comment(req.params.postId, userId(req), commentSchema.parse(req.body)),
         ),
     ),
   );
