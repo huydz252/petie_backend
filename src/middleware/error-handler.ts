@@ -3,6 +3,16 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { HttpError } from "../shared/http-error.js";
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error && typeof error === "object" && "type" in error && "status" in error) {
+    if (error.type === "entity.too.large" && error.status === 413) {
+      res.status(413).json({ message: "Nội dung gửi lên quá lớn" });
+      return;
+    }
+    if (error.type === "entity.parse.failed" && error.status === 400) {
+      res.status(400).json({ message: "JSON không hợp lệ" });
+      return;
+    }
+  }
   if (error instanceof z.ZodError) {
     res
       .status(400)

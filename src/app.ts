@@ -12,12 +12,9 @@ import type { RealtimeEvents } from "./realtime/events.js";
 export function createApp(config: AppConfig, tokens: TokenService, events: RealtimeEvents) {
   const app = express();
   app.set("trust proxy", config.trustProxy);
-  app.use(
-    helmet(),
-    cors(corsOptions(config)),
-    express.json({ limit: "18mb" }),
-    rateLimit({ windowMs: 60000, limit: 200 }),
-  );
+  app.use(helmet(), cors(corsOptions(config)), rateLimit({ windowMs: 60000, limit: 200 }));
+  app.use("/api/v1/media", express.json({ limit: "18mb" }));
+  app.use(express.json({ limit: "1mb" }));
   app.use(
     "/uploads",
     express.static(uploadPath, { dotfiles: "deny", immutable: true, maxAge: "7d" }),

@@ -436,6 +436,20 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         400,
       );
     });
+    await t.test("large JSON is accepted only on the media upload route", async () => {
+      const content = "A".repeat(1_100_000);
+      assert.equal((await request("/api/v1/posts", "POST", { caption: content })).status, 413);
+      assert.equal(
+        (await request("/api/v1/media", "POST", { content, extension: "jpg" })).status,
+        400,
+      );
+      const malformed = await fetch(base + "/api/v1/posts", {
+        method: "POST",
+        headers,
+        body: "{",
+      });
+      assert.equal(malformed.status, 400);
+    });
     await t.test("new comments include their author and initial like state", async () => {
       mock.method(
         postRepository,
