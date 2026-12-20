@@ -552,10 +552,12 @@ test("HTTP contracts remain compatible after separating backend layers", async (
     await t.test("medical edits and deletes validate input and ownership", async () => {
       let owned = false;
       let updatedTitle = "";
+      let clearedReminder = false;
       let deleted = false;
       mock.method(medicalRepository, "owned", async () => (owned ? { id: "log-1" } : null));
-      mock.method(medicalRepository, "update", async (_id: string, data: { title?: string }) => {
+      mock.method(medicalRepository, "update", async (_id: string, data: { title?: string; nextDueDate?: Date | null }) => {
         updatedTitle = data.title ?? "";
+        clearedReminder = data.nextDueDate === null;
         return { id: "log-1", ...data };
       });
       mock.method(medicalRepository, "delete", async () => {
@@ -570,6 +572,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       owned = true;
       assert.equal((await request(path, "PATCH", { title: "Mới" })).status, 200);
       assert.equal(updatedTitle, "Mới");
+      assert.equal((await request(path, "PATCH", { nextDueDate: null })).status, 200);
+      assert.equal(clearedReminder, true);
       assert.equal((await request(path, "DELETE")).status, 200);
       assert.equal(deleted, true);
     });
