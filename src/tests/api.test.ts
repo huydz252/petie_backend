@@ -7,7 +7,7 @@ import { createTokenService } from "../services/token.service.js";
 import { userRepository } from "../repositories/user.repository.js";
 import { userService } from "../services/user.service.js";
 import { petRepository } from "../repositories/pet.repository.js";
-import { postRepository } from "../repositories/post.repository.js";
+import { postRepository, togglePostLike } from "../repositories/post.repository.js";
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
@@ -514,5 +514,41 @@ test("serializable writes retry only transaction conflicts", async () => {
         throw new Error("Other error");
       }),
     /Other error/,
+  );
+});
+
+test("post likes return the persisted count", async () => {
+  let existing = false;
+  let count = 4;
+  const transaction = {
+    like: {
+      findUnique: async () => (existing ? { postId: "post-1" } : null),
+      create: async () => {
+        existing = true;
+      },
+      delete: async () => {
+        existing = false;
+      },
+    },
+    post: {
+      update: async (args: { data: { likeCount: { increment?: number; decrement?: number } } }) => {
+        count += args.data.likeCount.increment ?? -(args.data.likeCount.decrement ?? 0);
+        return { likeCount: count };
+      },
+    },
+  };
+  assert.deepEqual(
+    await togglePostLike(transaction as unknown as Prisma.TransactionClient, "post-1", "user-1"),
+    {
+      liked: true,
+      likeCount: 5,
+    },
+  );
+  assert.deepEqual(
+    await togglePostLike(transaction as unknown as Prisma.TransactionClient, "post-1", "user-1"),
+    {
+      liked: false,
+      likeCount: 4,
+    },
   );
 });

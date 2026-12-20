@@ -17,6 +17,17 @@ const postInclude = {
     include: { user: { select: safeUser } },
   },
 };
+export async function togglePostLike(tx: Prisma.TransactionClient, postId: string, userId: string) {
+  const old = await tx.like.findUnique({ where: { postId_userId: { postId, userId } } });
+  if (old) await tx.like.delete({ where: { postId_userId: { postId, userId } } });
+  else await tx.like.create({ data: { postId, userId } });
+  const post = await tx.post.update({
+    where: { id: postId },
+    data: { likeCount: old ? { decrement: 1 } : { increment: 1 } },
+    select: { likeCount: true },
+  });
+  return { liked: !old, likeCount: post.likeCount };
+}
 export const postRepository = {
   async feed(userId: string, q: FeedInput) {
     const where: Prisma.PostWhereInput = q.species
@@ -64,20 +75,9 @@ export const postRepository = {
   },
   toggleLike(postId: string, userId: string) {
     return withSerializableRetry(() =>
-      db.$transaction(
-        async (tx) => {
-          const old = await tx.like.findUnique({ where: { postId_userId: { postId, userId } } });
-          if (old) {
-            await tx.like.delete({ where: { postId_userId: { postId, userId } } });
-            await tx.post.update({ where: { id: postId }, data: { likeCount: { decrement: 1 } } });
-          } else {
-            await tx.like.create({ data: { postId, userId } });
-            await tx.post.update({ where: { id: postId }, data: { likeCount: { increment: 1 } } });
-          }
-          return { liked: !old };
-        },
-        { isolationLevel: "Serializable" },
-      ),
+      db.$transaction((tx) => togglePostLike(tx, postId, userId), {
+        isolationLevel: "Serializable",
+      }),
     );
   },
   comment(postId: string, userId: string, content: string) {
