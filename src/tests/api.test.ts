@@ -218,6 +218,34 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         { ok: true },
       );
     });
+    await t.test("notification pages validate limits and forward cursors", async () => {
+      let limit = 0;
+      let cursor: string | undefined;
+      mock.method(
+        notificationRepository,
+        "page",
+        async (userId: string, page: { limit: number; cursor?: string }) => {
+          assert.equal(userId, "contract-user");
+          limit = page.limit;
+          cursor = page.cursor;
+          return { items: [{ id: "notification-1" }], nextCursor: "notification-1" } as Awaited<
+            ReturnType<typeof notificationRepository.page>
+          >;
+        },
+      );
+      const path = "/api/v1/notifications/page";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      assert.equal((await request(`${path}?limit=0`)).status, 400);
+      assert.equal((await request(`${path}?limit=101`)).status, 400);
+      const response = await request(`${path}?limit=10&cursor=notification-2`);
+      assert.equal(response.status, 200);
+      assert.equal(limit, 10);
+      assert.equal(cursor, "notification-2");
+      assert.deepEqual(await response.json(), {
+        items: [{ id: "notification-1" }],
+        nextCursor: "notification-1",
+      });
+    });
     await t.test("profile accepts avatar-only updates and rejects empty patches", async () => {
       let updated: Record<string, unknown> | undefined;
       mock.method(
@@ -555,11 +583,15 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       let clearedReminder = false;
       let deleted = false;
       mock.method(medicalRepository, "owned", async () => (owned ? { id: "log-1" } : null));
-      mock.method(medicalRepository, "update", async (_id: string, data: { title?: string; nextDueDate?: Date | null }) => {
-        updatedTitle = data.title ?? "";
-        clearedReminder = data.nextDueDate === null;
-        return { id: "log-1", ...data };
-      });
+      mock.method(
+        medicalRepository,
+        "update",
+        async (_id: string, data: { title?: string; nextDueDate?: Date | null }) => {
+          updatedTitle = data.title ?? "";
+          clearedReminder = data.nextDueDate === null;
+          return { id: "log-1", ...data };
+        },
+      );
       mock.method(medicalRepository, "delete", async () => {
         deleted = true;
         return { id: "log-1" };

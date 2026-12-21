@@ -1,12 +1,21 @@
 import { Router } from "express";
 import { asyncHandler, userId } from "../shared/http.js";
 import { notificationRepository } from "../repositories/notification.repository.js";
+import { notificationsPageSchema } from "../schemas/notification.schema.js";
 
 export function notificationRoutes() {
   const router = Router();
   router.get(
     "/notifications",
     asyncHandler(async (req, res) => res.json(await notificationRepository.list(userId(req)))),
+  );
+  router.get(
+    "/notifications/page",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await notificationRepository.page(userId(req), notificationsPageSchema.parse(req.query)),
+      ),
+    ),
   );
   router.put(
     "/notifications/:id/read",
