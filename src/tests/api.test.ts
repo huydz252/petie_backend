@@ -749,6 +749,17 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(response.status, 503);
       assert.equal(response.headers.get("retry-after"), "1");
     });
+    await t.test("missing post writes return not found", async () => {
+      mock.method(postService, "toggleLike", async () => {
+        throw new Prisma.PrismaClientKnownRequestError("Record not found", {
+          code: "P2025",
+          clientVersion: "6.19.0",
+        });
+      });
+      const response = await request("/api/v1/posts/missing/like", "POST");
+      assert.equal(response.status, 404);
+      assert.deepEqual(await response.json(), { message: "Không tìm thấy dữ liệu" });
+    });
     await t.test("comments endpoint validates pagination and returns like state", async () => {
       let limit = 0;
       let cursor: string | undefined;

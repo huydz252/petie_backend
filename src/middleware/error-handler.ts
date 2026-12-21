@@ -29,6 +29,10 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _ne
       res.status(503).json({ message: "Máy chủ đang bận. Vui lòng thử lại." });
       return;
     }
+    if (error.code === "P2025") {
+      res.status(404).json({ message: "Không tìm thấy dữ liệu" });
+      return;
+    }
     res.status(error.code === "P2002" ? 409 : 400).json({
       message: error.code === "P2002" ? "Dữ liệu đã tồn tại" : "Không thể thực hiện thao tác",
     });
