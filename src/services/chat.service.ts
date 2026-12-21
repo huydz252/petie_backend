@@ -34,6 +34,7 @@ export function createChatService(events: RealtimeEvents) {
               : "");
           return {
             id: room.id,
+            otherUserId: other?.id ?? null,
             name: other?.fullName ?? "Trò chuyện",
             avatarUrl: other?.avatarUrl ?? null,
             lastMessage,
