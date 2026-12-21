@@ -20,19 +20,20 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  pets          Pet[]
-  posts         Post[]
-  comments      Comment[]
-  commentLikes  CommentLike[]
-  likes         Like[]
-  savedPosts    SavedPost[]
-  sosReports    SosAlert[]
-  sosSightings  SosSighting[]
-  notifications AppNotification[]
-  following     Follow[]          @relation("Following")
-  followers     Follow[]          @relation("Followers")
-  sentMessages  ChatMessage[]     @relation("SentMessages")
-  chatMembers   ChatMember[]
+  pets             Pet[]
+  posts            Post[]
+  comments         Comment[]
+  commentLikes     CommentLike[]
+  likes            Like[]
+  savedPosts       SavedPost[]
+  sosReports       SosAlert[]
+  sosSightings     SosSighting[]
+  rescueTagReports RescueTagReport[]
+  notifications    AppNotification[]
+  following        Follow[]          @relation("Following")
+  followers        Follow[]          @relation("Followers")
+  sentMessages     ChatMessage[]     @relation("SentMessages")
+  chatMembers      ChatMember[]
 
   @@map("users")
 }
@@ -77,14 +78,16 @@ model Pet {
 }
 
 model RescueTagReport {
-  id        String   @id @default(uuid())
-  petId     String
-  note      String
-  latitude  Float?
-  longitude Float?
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid())
+  petId      String
+  reporterId String?
+  note       String
+  latitude   Float?
+  longitude  Float?
+  createdAt  DateTime @default(now())
 
-  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+  pet      Pet   @relation(fields: [petId], references: [id], onDelete: Cascade)
+  reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
 
   @@index([petId, createdAt])
   @@map("rescue_tag_reports")

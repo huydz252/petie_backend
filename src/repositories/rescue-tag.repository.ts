@@ -31,15 +31,20 @@ export const rescueTagRepository = {
       where: { petId },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 50,
+      include: {
+        reporter: { select: { id: true, fullName: true, avatarUrl: true } },
+      },
     }),
-  async createReport(code: string, input: RescueTagReportInput) {
+  async createReport(code: string, input: RescueTagReportInput, reporterId?: string) {
     return db.$transaction(async (tx) => {
       const pet = await tx.pet.findFirst({
         where: { rescueTagCode: code, rescueTagEnabled: true },
         select: { id: true, ownerId: true, name: true },
       });
       if (!pet) throw new HttpError(404, "Thẻ tìm chủ không còn hoạt động");
-      await tx.rescueTagReport.create({ data: { petId: pet.id, ...input } });
+      await tx.rescueTagReport.create({
+        data: { petId: pet.id, ...input, ...(reporterId ? { reporterId } : {}) },
+      });
       await tx.appNotification.create({
         data: {
           userId: pet.ownerId,

@@ -21,7 +21,12 @@ test("rescue tags expose only safe pet data and accept limited anonymous reports
   let owned = false;
   let enabled = false;
   let currentCode: string | null = null;
-  const reported: { note: string; latitude?: number; longitude?: number }[] = [];
+  const reported: {
+    note: string;
+    latitude?: number;
+    longitude?: number;
+    reporterId?: string;
+  }[] = [];
   const notified: string[] = [];
   t.mock.method(petRepository, "owned", async () =>
     owned ? { id: "pet-1", rescueTagEnabled: enabled, rescueTagCode: currentCode } : null,
@@ -57,8 +62,12 @@ test("rescue tags expose only safe pet data and accept limited anonymous reports
   t.mock.method(
     rescueTagRepository,
     "createReport",
-    async (_code: string, input: { note: string; latitude?: number; longitude?: number }) => {
-      reported.push(input);
+    async (
+      _code: string,
+      input: { note: string; latitude?: number; longitude?: number },
+      reporterId?: string,
+    ) => {
+      reported.push({ ...input, ...(reporterId ? { reporterId } : {}) });
       return { ownerId: "owner" };
     },
   );
@@ -79,10 +88,25 @@ test("rescue tags expose only safe pet data and accept limited anonymous reports
       Authorization: `Bearer ${tokens.issue("owner").accessToken}`,
       "Content-Type": "application/json",
     };
-    const request = (path: string, method = "GET", body?: unknown, auth = false) =>
+    const ownerToken = tokens.issue("owner").accessToken;
+    const finderToken = tokens.issue("finder").accessToken;
+    const request = (
+      path: string,
+      method = "GET",
+      body?: unknown,
+      auth: boolean | string = false,
+    ) =>
       fetch(base + path, {
         method,
-        headers: auth ? ownerHeaders : { "Content-Type": "application/json" },
+        headers:
+          auth === true
+            ? ownerHeaders
+            : typeof auth === "string"
+              ? {
+                  Authorization: `Bearer ${auth}`,
+                  "Content-Type": "application/json",
+                }
+              : { "Content-Type": "application/json" },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     assert.equal((await request("/rescue-tags/short")).status, 404);
@@ -123,16 +147,30 @@ test("rescue tags expose only safe pet data and accept limited anonymous reports
       400,
     );
     assert.equal(
-      (await request(reportPath, "POST", { note: "Đã thấy bé", latitude: 10.7, longitude: 106.7 }))
-        .status,
+      (await request(reportPath, "POST", { note: "Có token sai" }, "invalid-token")).status,
+      401,
+    );
+    assert.equal(
+      (
+        await request(
+          reportPath,
+          "POST",
+          { note: "Đã thấy bé", latitude: 10.7, longitude: 106.7 },
+          finderToken,
+        )
+      ).status,
       201,
     );
-    assert.deepEqual(reported[0], { note: "Đã thấy bé", latitude: 10.7, longitude: 106.7 });
+    assert.deepEqual(reported[0], {
+      note: "Đã thấy bé",
+      latitude: 10.7,
+      longitude: 106.7,
+      reporterId: "finder",
+    });
     assert.deepEqual(notified, ["owner"]);
-    for (let index = 0; index < 2; index++)
-      assert.equal((await request(reportPath, "POST", { note: "Tin thêm" })).status, 201);
+    assert.equal((await request(reportPath, "POST", { note: "Tin thêm" })).status, 201);
     assert.equal((await request(reportPath, "POST", { note: "Quá nhiều" })).status, 429);
-    assert.equal(reported.length, 3);
+    assert.equal(reported.length, 2);
     await request("/pets/pet-1/rescue-tag", "PUT", { enabled: false }, true);
     assert.equal((await request(`/rescue-tags/${rotatedCode}`)).status, 404);
   } finally {

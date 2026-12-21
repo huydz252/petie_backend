@@ -15,7 +15,7 @@ import { notificationRoutes } from "./notification.routes.js";
 import { publicRescueTagRoutes, ownerRescueTagRoutes } from "./rescue-tag.routes.js";
 export function apiRoutes(tokens: TokenService, events: RealtimeEvents) {
   const router = Router();
-  router.use(authRoutes(tokens), publicMediaRoutes(), publicRescueTagRoutes(events));
+  router.use(authRoutes(tokens), publicMediaRoutes(), publicRescueTagRoutes(events, tokens));
   router.use(authenticate(tokens));
   router.use(
     mediaRoutes(),

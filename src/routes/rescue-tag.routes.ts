@@ -4,10 +4,12 @@ import { asyncHandler, userId } from "../shared/http.js";
 import { rescueTagToggleSchema, rescueTagReportSchema } from "../schemas/rescue-tag.schema.js";
 import { rescueTagService } from "../services/rescue-tag.service.js";
 import type { RealtimeEvents } from "../realtime/events.js";
+import type { TokenService } from "../services/token.service.js";
+import { HttpError } from "../shared/http-error.js";
 
 const reportLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5 });
 
-export function publicRescueTagRoutes(events: RealtimeEvents) {
+export function publicRescueTagRoutes(events: RealtimeEvents, tokens: TokenService) {
   const router = Router();
   router.get(
     "/rescue-tags/:code",
@@ -16,7 +18,17 @@ export function publicRescueTagRoutes(events: RealtimeEvents) {
   router.post(
     "/rescue-tags/:code/reports",
     reportLimit,
-    asyncHandler(async (req, res) =>
+    asyncHandler(async (req, res) => {
+      const authorization = req.headers.authorization;
+      const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+      let reporterId: string | undefined;
+      if (token) {
+        try {
+          reporterId = tokens.verifyAccess(token);
+        } catch {
+          throw new HttpError(401, "Vui lòng đăng nhập lại");
+        }
+      }
       res
         .status(201)
         .json(
@@ -24,9 +36,10 @@ export function publicRescueTagRoutes(events: RealtimeEvents) {
             req.params.code,
             rescueTagReportSchema.parse(req.body),
             events,
+            reporterId,
           ),
-        ),
-    ),
+        );
+    }),
   );
   return router;
 }

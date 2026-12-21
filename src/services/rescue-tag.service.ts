@@ -39,9 +39,14 @@ export const rescueTagService = {
     await requireOwnedPet(petId, ownerId);
     return rescueTagRepository.reports(petId);
   },
-  async report(code: string, input: RescueTagReportInput, events: RealtimeEvents) {
+  async report(
+    code: string,
+    input: RescueTagReportInput,
+    events: RealtimeEvents,
+    reporterId?: string,
+  ) {
     requireTagCode(code);
-    const { ownerId } = await rescueTagRepository.createReport(code, input);
+    const { ownerId } = await rescueTagRepository.createReport(code, input, reporterId);
     events.notificationChanged(ownerId);
     return { ok: true };
   },
