@@ -2,6 +2,7 @@ import { medicalRepository } from "../repositories/medical.repository.js";
 import { requireOwnedPet } from "./pet.service.js";
 import { HttpError } from "../shared/http-error.js";
 import { validImageName } from "./s3.service.js";
+import { deletePrivateMedia } from "./media.service.js";
 import type { MedicalInput, MedicalUpdate } from "../schemas/medical.schema.js";
 async function requireOwnedLog(id: string, ownerId: string) {
   const log = await medicalRepository.owned(id, ownerId);
@@ -32,6 +33,43 @@ function requirePrivateAttachments(urls: string[], existing: string[] = []) {
   if (urls.some((url) => !isPrivateAttachment(url) && !existing.includes(url)))
     throw new HttpError(400, "Ảnh y tế mới cần được tải lên bằng nút chọn ảnh riêng tư");
 }
+function privateImageName(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const match = /^\/api\/v1\/media\/private\/([^/]+)$/.exec(parsed.pathname);
+    return !parsed.search && !parsed.hash && match && validImageName(match[1]) ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+async function cleanupRemovedImages(ownerId: string, removedUrls: string[]) {
+  const removedNames = new Set(
+    removedUrls.map(privateImageName).filter((name): name is string => !!name),
+  );
+  if (removedNames.size === 0) return;
+  try {
+    const rows = await medicalRepository.attachmentUrlsForOwner(ownerId);
+    const referencedNames = new Set(
+      rows.flatMap(({ attachmentUrls }) => attachmentUrls.map(privateImageName)),
+    );
+    for (const name of removedNames) {
+      if (referencedNames.has(name)) continue;
+      try {
+        await deletePrivateMedia(name, ownerId);
+      } catch (error) {
+        console.error(
+          "Medical image cleanup failed:",
+          error instanceof Error ? error.name : "UnknownError",
+        );
+      }
+    }
+  } catch (error) {
+    console.error(
+      "Medical image reference check failed:",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+  }
+}
 export const medicalService = {
   async create(petId: string, userId: string, data: MedicalInput) {
     await requireOwnedPet(petId, userId);
@@ -47,11 +85,19 @@ export const medicalService = {
     const existing = await requireOwnedLog(id, ownerId);
     if (data.attachmentUrls)
       requirePrivateAttachments(data.attachmentUrls, existing.attachmentUrls);
-    return medicalRepository.update(id, data);
+    const updated = await medicalRepository.update(id, data);
+    if (data.attachmentUrls) {
+      await cleanupRemovedImages(
+        ownerId,
+        (existing.attachmentUrls ?? []).filter((url) => !data.attachmentUrls!.includes(url)),
+      );
+    }
+    return updated;
   },
   async delete(id: string, ownerId: string) {
-    await requireOwnedLog(id, ownerId);
+    const existing = await requireOwnedLog(id, ownerId);
     await medicalRepository.delete(id);
+    await cleanupRemovedImages(ownerId, existing.attachmentUrls ?? []);
     return { ok: true };
   },
 };

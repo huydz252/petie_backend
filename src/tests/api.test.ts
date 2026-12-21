@@ -16,6 +16,8 @@ import {
 } from "../repositories/post.repository.js";
 import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
+import { medicalService } from "../services/medical.service.js";
+import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { notificationRepository } from "../repositories/notification.repository.js";
 import { followRepository } from "../repositories/follow.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
@@ -1013,6 +1015,56 @@ test("serializable writes retry only transaction conflicts", async () => {
       }),
     /Other error/,
   );
+});
+
+test("removing medical attachments deletes only unreferenced private objects", async (t) => {
+  const previous = {
+    region: process.env.AWS_REGION,
+    bucket: process.env.AWS_S3_BUCKET_NAME,
+    publicUrl: process.env.PUBLIC_URL,
+  };
+  process.env.AWS_REGION = "ap-southeast-1";
+  process.env.AWS_S3_BUCKET_NAME = "petie-test";
+  process.env.PUBLIC_URL = "https://petie.example";
+  const first = "12345678-1234-4123-8123-123456789abc.jpg";
+  const second = "87654321-1234-4123-8123-123456789abc.png";
+  const url = (name: string) => `https://petie.example/api/v1/media/private/${name}`;
+  const deleted: string[] = [];
+  let shared = true;
+  t.mock.method(medicalRepository, "owned", async (id: string) => ({
+    id,
+    attachmentUrls: [url(id === "log-1" ? first : second)],
+  }));
+  t.mock.method(medicalRepository, "update", async (id: string) => ({ id }));
+  t.mock.method(medicalRepository, "delete", async (id: string) => ({ id }));
+  t.mock.method(medicalRepository, "attachmentUrlsForOwner", async () =>
+    shared ? [{ attachmentUrls: [url(first)] }] : [],
+  );
+  t.mock.method(
+    S3Client.prototype as unknown as { send: (command: unknown) => Promise<unknown> },
+    "send",
+    async (command: unknown) => {
+      assert.ok(command instanceof DeleteObjectCommand);
+      deleted.push(command.input.Key ?? "");
+      return {};
+    },
+  );
+  try {
+    await medicalService.update("log-1", "owner", { attachmentUrls: [] });
+    assert.deepEqual(deleted, []);
+    shared = false;
+    await medicalService.update("log-1", "owner", { attachmentUrls: [] });
+    await medicalService.delete("log-2", "owner");
+    assert.deepEqual(deleted, [`medical/owner/${first}`, `medical/owner/${second}`]);
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      const key = { region: "AWS_REGION", bucket: "AWS_S3_BUCKET_NAME", publicUrl: "PUBLIC_URL" }[
+        name as keyof typeof previous
+      ];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("post likes return persisted counts without repeating a recent notification", async () => {

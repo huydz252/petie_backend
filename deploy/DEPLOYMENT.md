@@ -13,7 +13,7 @@ chmod +x deploy/update-s3-low-memory.sh
 
 The script now performs `prisma migrate deploy` before building/restarting PM2.
 It stops on a migration, build, test, S3, PM2, or health-check failure.
-The EC2 IAM role also needs `s3:PutObject` and `s3:GetObject` on `medical/*`
+The EC2 IAM role also needs `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` on `medical/*`
 for new private medical images. Keep that prefix blocked from public S3 reads.
 Older attachments created with the public upload route remain public until migrated.
 

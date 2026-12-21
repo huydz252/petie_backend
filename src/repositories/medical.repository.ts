@@ -6,6 +6,11 @@ export const medicalRepository = {
     db.medicalLog.findMany({ where: { petId }, orderBy: { performedAt: "desc" } }),
   forOwner: (ownerId: string) =>
     db.medicalLog.findMany({ where: { pet: { ownerId } }, orderBy: { performedAt: "desc" } }),
+  attachmentUrlsForOwner: (ownerId: string) =>
+    db.medicalLog.findMany({
+      where: { pet: { ownerId } },
+      select: { attachmentUrls: true },
+    }),
   owned: (id: string, ownerId: string) =>
     db.medicalLog.findFirst({
       where: { id, pet: { ownerId } },

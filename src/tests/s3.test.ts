@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { rmdir, unlink } from "node:fs/promises";
+import path from "node:path";
 import type { AddressInfo } from "node:net";
 import {
   GetObjectCommand,
@@ -11,6 +14,12 @@ import {
 import { createApp } from "../app.js";
 import { createTokenService } from "../services/token.service.js";
 import type { AppConfig } from "../config/environment.js";
+import {
+  uploadPrivateMedia,
+  readPrivateMedia,
+  deletePrivateMedia,
+} from "../services/media.service.js";
+import { HttpError } from "../shared/http-error.js";
 import {
   imageExtension,
   mediaExtension,
@@ -200,5 +209,34 @@ test("medical images are stored privately and retrieved only from the owner's ke
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  }
+});
+
+test("local private images disappear when their medical attachment is removed", async () => {
+  const previousBucket = process.env.AWS_S3_BUCKET_NAME;
+  delete process.env.AWS_S3_BUCKET_NAME;
+  const owner = `test-${randomUUID()}`;
+  let name: string | undefined;
+  try {
+    const { url } = await uploadPrivateMedia(
+      Buffer.from([255, 216, 255, 0]).toString("base64"),
+      "http://localhost:3000",
+      owner,
+    );
+    name = new URL(url).pathname.split("/").at(-1)!;
+    assert.deepEqual((await readPrivateMedia(name, owner)).bytes, Buffer.from([255, 216, 255, 0]));
+    await deletePrivateMedia(name, owner);
+    await assert.rejects(
+      () => readPrivateMedia(name!, owner),
+      (error: unknown) => error instanceof HttpError && error.status === 404,
+    );
+  } finally {
+    if (name)
+      await unlink(path.resolve("private_uploads", encodeURIComponent(owner), name)).catch(
+        () => {},
+      );
+    await rmdir(path.resolve("private_uploads", encodeURIComponent(owner))).catch(() => {});
+    if (previousBucket === undefined) delete process.env.AWS_S3_BUCKET_NAME;
+    else process.env.AWS_S3_BUCKET_NAME = previousBucket;
   }
 });

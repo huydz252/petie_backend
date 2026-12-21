@@ -4,6 +4,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 
@@ -101,6 +102,15 @@ export async function readPrivateImageFromS3(name: string, userId: string) {
     bytes: Buffer.from(await result.Body.transformToByteArray()),
     contentType: result.ContentType ?? "application/octet-stream",
   };
+}
+export async function deletePrivateImageFromS3(name: string, userId: string) {
+  if (!validImageName(name)) throw new Error("Invalid media name");
+  await getS3Client().send(
+    new DeleteObjectCommand({
+      Bucket: getS3Config().bucket,
+      Key: `medical/${encodeURIComponent(userId)}/${name}`,
+    }),
+  );
 }
 export class InvalidMediaRange extends Error {
   constructor(public readonly total: number) {

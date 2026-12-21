@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { HttpError } from "../shared/http-error.js";
@@ -7,6 +7,7 @@ import {
   uploadPrivateImageToS3,
   readImageFromS3,
   readPrivateImageFromS3,
+  deletePrivateImageFromS3,
   validImageName,
   validMediaName,
   mediaExtension,
@@ -113,5 +114,17 @@ export async function readPrivateMedia(name: string, userId: string) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT")
       throw new HttpError(404, "Không tìm thấy tệp");
     throw error;
+  }
+}
+export async function deletePrivateMedia(name: string, userId: string) {
+  if (!validImageName(name)) throw new HttpError(404, "Không tìm thấy tệp");
+  if (process.env.AWS_S3_BUCKET_NAME?.trim()) {
+    await deletePrivateImageFromS3(name, userId);
+    return;
+  }
+  try {
+    await unlink(path.join(privateUploadPath, encodeURIComponent(userId), name));
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
   }
 }
