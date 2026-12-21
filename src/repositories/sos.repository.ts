@@ -44,10 +44,13 @@ export const sosRepository = {
       return tx.sosAlert.create({ data: { ...data, authorId }, include: { pet: true } });
     });
   },
-  nearby(q: NearbyInput) {
+  nearby(q: NearbyInput, userId: string) {
     const delta = q.radius / 111;
     return db.sosAlert.findMany({
-      where: { status: "MISSING", lostLatitude: { gte: q.lat - delta, lte: q.lat + delta } },
+      where: {
+        status: "MISSING",
+        OR: [{ authorId: userId }, { lostLatitude: { gte: q.lat - delta, lte: q.lat + delta } }],
+      },
       include: { pet: true },
       orderBy: { reportedAt: "desc" },
       take: 1000,

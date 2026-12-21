@@ -37,11 +37,13 @@ export function createSosService(events: RealtimeEvents) {
       ).catch((error) => console.error("FCM delivery failed", error));
       return safe;
     },
-    async nearby(query: NearbyInput) {
-      const alerts = await sosRepository.nearby(query);
+    async nearby(userId: string, query: NearbyInput) {
+      const alerts = await sosRepository.nearby(query, userId);
       return alerts
-        .filter(
-          (a) => distanceKm(query.lat, query.lng, a.lostLatitude, a.lostLongitude) <= query.radius,
+        .filter((a) =>
+          a.authorId === userId
+            ? true
+            : distanceKm(query.lat, query.lng, a.lostLatitude, a.lostLongitude) <= query.radius,
         )
         .map(publicAlert);
     },

@@ -14,7 +14,9 @@ export function sosRoutes(events: RealtimeEvents) {
   );
   router.get(
     "/sos/nearby",
-    asyncHandler(async (req, res) => res.json(await service.nearby(nearbySchema.parse(req.query)))),
+    asyncHandler(async (req, res) =>
+      res.json(await service.nearby(userId(req), nearbySchema.parse(req.query))),
+    ),
   );
   router.get(
     "/sos/:sosId",
