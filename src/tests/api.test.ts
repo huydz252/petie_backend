@@ -10,6 +10,7 @@ import { petRepository } from "../repositories/pet.repository.js";
 import {
   postRepository,
   togglePostLike,
+  toggleCommentLike,
   deleteOwnedComment,
   createPostComment,
 } from "../repositories/post.repository.js";
@@ -1014,18 +1015,19 @@ test("serializable writes retry only transaction conflicts", async () => {
   );
 });
 
-test("post likes return the persisted count", async () => {
-  let existing = false;
+test("post likes return persisted counts without repeating a recent notification", async () => {
+  const active = new Set<string>();
   let count = 4;
-  const notified: string[] = [];
+  const notified: { userId: string; actorId: string; subjectId: string }[] = [];
   const transaction = {
     like: {
-      findUnique: async () => (existing ? { postId: "post-1" } : null),
-      create: async () => {
-        existing = true;
+      findUnique: async (args: { where: { postId_userId: { userId: string } } }) =>
+        active.has(args.where.postId_userId.userId) ? { postId: "post-1" } : null,
+      create: async (args: { data: { userId: string } }) => {
+        active.add(args.data.userId);
       },
-      delete: async () => {
-        existing = false;
+      delete: async (args: { where: { postId_userId: { userId: string } } }) => {
+        active.delete(args.where.postId_userId.userId);
       },
     },
     post: {
@@ -1035,8 +1037,23 @@ test("post likes return the persisted count", async () => {
       },
     },
     appNotification: {
-      create: async (args: { data: { userId: string } }) => {
-        notified.push(args.data.userId);
+      findFirst: async (args: {
+        where: { userId: string; actorId: string; subjectId: string; createdAt: { gte: Date } };
+      }) => {
+        assert.ok(args.where.createdAt.gte.getTime() > Date.now() - 25 * 60 * 60 * 1000);
+        return notified.find(
+          (item) =>
+            item.userId === args.where.userId &&
+            item.actorId === args.where.actorId &&
+            item.subjectId === args.where.subjectId,
+        );
+      },
+      create: async (args: { data: { userId: string; actorId: string; subjectId: string } }) => {
+        notified.push({
+          userId: args.data.userId,
+          actorId: args.data.actorId,
+          subjectId: args.data.subjectId,
+        });
       },
     },
   };
@@ -1056,12 +1073,65 @@ test("post likes return the persisted count", async () => {
       notificationRecipients: [],
     },
   );
-  assert.deepEqual(notified, ["owner"]);
   assert.deepEqual(
-    await togglePostLike(transaction as unknown as Prisma.TransactionClient, "post-1", "owner"),
+    await togglePostLike(transaction as unknown as Prisma.TransactionClient, "post-1", "user-1"),
     { liked: true, likeCount: 5, notificationRecipients: [] },
   );
-  assert.deepEqual(notified, ["owner"]);
+  assert.deepEqual(notified, [{ userId: "owner", actorId: "user-1", subjectId: "post-1" }]);
+  assert.deepEqual(
+    await togglePostLike(transaction as unknown as Prisma.TransactionClient, "post-1", "owner"),
+    { liked: true, likeCount: 6, notificationRecipients: [] },
+  );
+  assert.equal(notified.length, 1);
+});
+
+test("comment likes deduplicate per comment while keeping distinct comments", async () => {
+  const active = new Set<string>();
+  const notified = new Set<string>();
+  const transaction = {
+    comment: { findFirst: async () => ({ userId: "comment-owner" }) },
+    commentLike: {
+      findUnique: async (args: { where: { commentId_userId: { commentId: string } } }) =>
+        active.has(args.where.commentId_userId.commentId) ? {} : null,
+      create: async (args: { data: { commentId: string } }) => {
+        active.add(args.data.commentId);
+      },
+      delete: async (args: { where: { commentId_userId: { commentId: string } } }) => {
+        active.delete(args.where.commentId_userId.commentId);
+      },
+      count: async (args: { where: { commentId: string } }) =>
+        active.has(args.where.commentId) ? 1 : 0,
+    },
+    appNotification: {
+      findFirst: async (args: { where: { subjectId: string } }) =>
+        notified.has(args.where.subjectId) ? { id: "old" } : null,
+      create: async (args: { data: { subjectId: string } }) => {
+        notified.add(args.data.subjectId);
+      },
+    },
+  };
+  const tx = transaction as unknown as Prisma.TransactionClient;
+  assert.deepEqual(await toggleCommentLike(tx, "post-1", "comment-1", "liker"), {
+    liked: true,
+    likeCount: 1,
+    notificationRecipients: ["comment-owner"],
+  });
+  assert.deepEqual(await toggleCommentLike(tx, "post-1", "comment-1", "liker"), {
+    liked: false,
+    likeCount: 0,
+    notificationRecipients: [],
+  });
+  assert.deepEqual(await toggleCommentLike(tx, "post-1", "comment-1", "liker"), {
+    liked: true,
+    likeCount: 1,
+    notificationRecipients: [],
+  });
+  assert.deepEqual(await toggleCommentLike(tx, "post-1", "comment-2", "liker"), {
+    liked: true,
+    likeCount: 1,
+    notificationRecipients: ["comment-owner"],
+  });
+  assert.deepEqual([...notified], ["comment-1", "comment-2"]);
 });
 
 test("a reply must reference a comment in the same post", async () => {

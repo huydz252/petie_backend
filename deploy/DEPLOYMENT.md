@@ -1,9 +1,8 @@
 # Petie production update
 
-This release adds one Prisma migration:
-
-- health-record attachment URLs;
-- optional image URLs for chat messages.
+The committed migrations add health-record attachment URLs, chat media, comment likes,
+chat read state, and actor/subject fields for like notification deduplication.
+Apply all pending migrations before starting the new API build.
 
 On EC2, after pulling the committed branch, run:
 
@@ -14,6 +13,9 @@ chmod +x deploy/update-s3-low-memory.sh
 
 The script now performs `prisma migrate deploy` before building/restarting PM2.
 It stops on a migration, build, test, S3, PM2, or health-check failure.
+The EC2 IAM role also needs `s3:PutObject` and `s3:GetObject` on `medical/*`
+for new private medical images. Keep that prefix blocked from public S3 reads.
+Older attachments created with the public upload route remain public until migrated.
 
 Before public launch, configure a real HTTPS domain in the server `.env`:
 

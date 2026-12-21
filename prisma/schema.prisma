@@ -20,19 +20,19 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  pets         Pet[]
-  posts        Post[]
-  comments     Comment[]
-  commentLikes CommentLike[]
-  likes        Like[]
-  savedPosts   SavedPost[]
-  sosReports   SosAlert[]
-  sosSightings SosSighting[]
+  pets          Pet[]
+  posts         Post[]
+  comments      Comment[]
+  commentLikes  CommentLike[]
+  likes         Like[]
+  savedPosts    SavedPost[]
+  sosReports    SosAlert[]
+  sosSightings  SosSighting[]
   notifications AppNotification[]
-  following    Follow[] @relation("Following")
-  followers    Follow[] @relation("Followers")
-  sentMessages ChatMessage[] @relation("SentMessages")
-  chatMembers  ChatMember[]
+  following     Follow[]          @relation("Following")
+  followers     Follow[]          @relation("Followers")
+  sentMessages  ChatMessage[]     @relation("SentMessages")
+  chatMembers   ChatMember[]
 
   @@map("users")
 }
@@ -125,11 +125,11 @@ model Comment {
   content   String
   createdAt DateTime @default(now())
 
-  post  Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
-  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  likes CommentLike[]
-  parent Comment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: SetNull)
-  replies Comment[] @relation("CommentReplies")
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes   CommentLike[]
+  parent  Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies Comment[]     @relation("CommentReplies")
 
   @@index([parentId, createdAt])
   @@map("comments")
@@ -179,9 +179,9 @@ model SosAlert {
   status          SosStatus @default(MISSING)
   reportedAt      DateTime  @default(now())
 
-  pet    Pet   @relation(fields: [petId], references: [id], onDelete: Cascade)
-  author User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  post   Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  pet       Pet           @relation(fields: [petId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post      Post?         @relation(fields: [postId], references: [id], onDelete: SetNull)
   sightings SosSighting[]
 
   @@map("sos_alerts")
@@ -208,6 +208,8 @@ model AppNotification {
   id          String    @id @default(uuid())
   userId      String
   kind        String
+  actorId     String?
+  subjectId   String?
   title       String
   body        String
   referenceId String?
@@ -217,6 +219,7 @@ model AppNotification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([userId, kind, actorId, subjectId, createdAt])
   @@map("app_notifications")
 }
 

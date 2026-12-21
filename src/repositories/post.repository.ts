@@ -29,6 +29,32 @@ const viewerPostInclude = (userId: string) => ({
     },
   },
 });
+async function notifyLikeOncePerDay(
+  tx: Prisma.TransactionClient,
+  data: {
+    userId: string;
+    actorId: string;
+    subjectId: string;
+    referenceId: string;
+    kind: "POST_LIKE" | "COMMENT_LIKE";
+    title: string;
+    body: string;
+  },
+) {
+  const recent = await tx.appNotification.findFirst({
+    where: {
+      userId: data.userId,
+      actorId: data.actorId,
+      subjectId: data.subjectId,
+      kind: data.kind,
+      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+    },
+    select: { id: true },
+  });
+  if (recent) return false;
+  await tx.appNotification.create({ data });
+  return true;
+}
 export async function togglePostLike(tx: Prisma.TransactionClient, postId: string, userId: string) {
   const old = await tx.like.findUnique({ where: { postId_userId: { postId, userId } } });
   if (old) await tx.like.delete({ where: { postId_userId: { postId, userId } } });
@@ -38,19 +64,50 @@ export async function togglePostLike(tx: Prisma.TransactionClient, postId: strin
     data: { likeCount: old ? { decrement: 1 } : { increment: 1 } },
     select: { likeCount: true, authorId: true },
   });
-  const notificationRecipients = !old && post.authorId !== userId ? [post.authorId] : [];
-  if (notificationRecipients.length > 0) {
-    await tx.appNotification.create({
-      data: {
-        userId: post.authorId,
-        kind: "POST_LIKE",
-        title: "Bài viết của bạn có lượt thích mới",
-        body: "Có người vừa thích bài viết của bạn",
-        referenceId: postId,
-      },
-    });
-  }
+  const notified =
+    !old &&
+    post.authorId !== userId &&
+    (await notifyLikeOncePerDay(tx, {
+      userId: post.authorId,
+      actorId: userId,
+      subjectId: postId,
+      kind: "POST_LIKE",
+      title: "Bài viết của bạn có lượt thích mới",
+      body: "Có người vừa thích bài viết của bạn",
+      referenceId: postId,
+    }));
+  const notificationRecipients = notified ? [post.authorId] : [];
   return { liked: !old, likeCount: post.likeCount, notificationRecipients };
+}
+export async function toggleCommentLike(
+  tx: Prisma.TransactionClient,
+  postId: string,
+  commentId: string,
+  userId: string,
+) {
+  const comment = await tx.comment.findFirst({ where: { id: commentId, postId } });
+  if (!comment) throw new HttpError(404, "Không tìm thấy bình luận");
+  const where = { commentId_userId: { commentId, userId } };
+  const old = await tx.commentLike.findUnique({ where });
+  if (old) await tx.commentLike.delete({ where });
+  else await tx.commentLike.create({ data: { commentId, userId } });
+  const notified =
+    !old &&
+    comment.userId !== userId &&
+    (await notifyLikeOncePerDay(tx, {
+      userId: comment.userId,
+      actorId: userId,
+      subjectId: commentId,
+      kind: "COMMENT_LIKE",
+      title: "Bình luận của bạn có lượt thích mới",
+      body: "Có người vừa thích bình luận của bạn",
+      referenceId: postId,
+    }));
+  return {
+    liked: !old,
+    likeCount: await tx.commentLike.count({ where: { commentId } }),
+    notificationRecipients: notified ? [comment.userId] : [],
+  };
 }
 export async function deleteOwnedComment(
   tx: Prisma.TransactionClient,
@@ -234,34 +291,9 @@ export const postRepository = {
   },
   toggleCommentLike(postId: string, commentId: string, userId: string) {
     return withSerializableRetry(() =>
-      db.$transaction(
-        async (tx) => {
-          const comment = await tx.comment.findFirst({ where: { id: commentId, postId } });
-          if (!comment) throw new HttpError(404, "Không tìm thấy bình luận");
-          const where = { commentId_userId: { commentId, userId } };
-          const old = await tx.commentLike.findUnique({ where });
-          if (old) await tx.commentLike.delete({ where });
-          else await tx.commentLike.create({ data: { commentId, userId } });
-          const notificationRecipients = !old && comment.userId !== userId ? [comment.userId] : [];
-          if (notificationRecipients.length > 0) {
-            await tx.appNotification.create({
-              data: {
-                userId: comment.userId,
-                kind: "COMMENT_LIKE",
-                title: "Bình luận của bạn có lượt thích mới",
-                body: "Có người vừa thích bình luận của bạn",
-                referenceId: postId,
-              },
-            });
-          }
-          return {
-            liked: !old,
-            likeCount: await tx.commentLike.count({ where: { commentId } }),
-            notificationRecipients,
-          };
-        },
-        { isolationLevel: "Serializable" },
-      ),
+      db.$transaction((tx) => toggleCommentLike(tx, postId, commentId, userId), {
+        isolationLevel: "Serializable",
+      }),
     );
   },
 };
