@@ -14,6 +14,7 @@ export function createApp(config: AppConfig, tokens: TokenService, events: Realt
   app.set("trust proxy", config.trustProxy);
   app.use(helmet(), cors(corsOptions(config)), rateLimit({ windowMs: 60000, limit: 200 }));
   app.post("/api/v1/media", express.json({ limit: "18mb" }));
+  app.post("/api/v1/media/private", express.json({ limit: "6mb" }));
   app.use(express.json({ limit: "1mb" }));
   app.use(
     "/uploads",

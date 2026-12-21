@@ -2,7 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { createApp } from "../app.js";
 import { createTokenService } from "../services/token.service.js";
 import type { AppConfig } from "../config/environment.js";
@@ -104,5 +109,96 @@ test("video HTTP ranges request only matching S3 bytes", async (t) => {
     else process.env.AWS_REGION = previousRegion;
     if (previousBucket === undefined) delete process.env.AWS_S3_BUCKET_NAME;
     else process.env.AWS_S3_BUCKET_NAME = previousBucket;
+  }
+});
+
+test("medical images are stored privately and retrieved only from the owner's key", async (t) => {
+  const previous = {
+    region: process.env.AWS_REGION,
+    bucket: process.env.AWS_S3_BUCKET_NAME,
+    publicUrl: process.env.PUBLIC_URL,
+  };
+  process.env.AWS_REGION = "ap-southeast-1";
+  process.env.AWS_S3_BUCKET_NAME = "petie-test";
+  const keys: string[] = [];
+  t.mock.method(
+    S3Client.prototype as unknown as { send: (command: unknown) => Promise<unknown> },
+    "send",
+    async (command: unknown) => {
+      if (command instanceof PutObjectCommand) {
+        keys.push(command.input.Key ?? "");
+        assert.equal(command.input.CacheControl, "private, no-store");
+        return {};
+      }
+      if (command instanceof GetObjectCommand) {
+        keys.push(command.input.Key ?? "");
+        if (!command.input.Key?.startsWith("medical/owner/")) {
+          const error = new Error("Not found");
+          error.name = "NoSuchKey";
+          throw error;
+        }
+        return {
+          ContentType: "image/jpeg",
+          Body: { transformToByteArray: async () => Uint8Array.from([255, 216, 255, 0]) },
+        };
+      }
+      throw new Error("Unexpected S3 command");
+    },
+  );
+  const config: AppConfig = {
+    jwtSecret: "medical-access-secret-at-least-32-characters",
+    refreshSecret: "medical-refresh-secret-at-least-32-characters",
+    port: 0,
+    trustProxy: false,
+    corsOrigins: "http://localhost:5173",
+    allowLocalhost: true,
+  };
+  const tokens = createTokenService(config);
+  const server = createServer(
+    createApp(config, tokens, {
+      broadcast() {},
+      message() {},
+      notificationChanged() {},
+    }),
+  );
+  try {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    process.env.PUBLIC_URL = base;
+    const ownerToken = tokens.issue("owner").accessToken;
+    const otherToken = tokens.issue("other").accessToken;
+    const upload = await fetch(base + "/api/v1/media/private", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${ownerToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: Buffer.from([255, 216, 255, 0]).toString("base64"),
+        extension: "jpeg",
+      }),
+    });
+    assert.equal(upload.status, 201);
+    const { url } = (await upload.json()) as { url: string };
+    assert.match(url, /\/api\/v1\/media\/private\/[a-f0-9-]+\.jpg$/);
+    assert.equal(keys[0]?.startsWith("medical/owner/"), true);
+    assert.equal((await fetch(url)).status, 401);
+    const denied = await fetch(url, { headers: { Authorization: `Bearer ${otherToken}` } });
+    assert.equal(denied.status, 404);
+    const own = await fetch(url, { headers: { Authorization: `Bearer ${ownerToken}` } });
+    assert.equal(own.status, 200);
+    assert.equal(own.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(Buffer.from(await own.arrayBuffer()), Buffer.from([255, 216, 255, 0]));
+    assert.equal(keys[1]?.startsWith("medical/other/"), true);
+    assert.equal(keys[2], keys[0]);
+  } finally {
+    if (server.listening)
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    for (const [name, value] of Object.entries(previous)) {
+      const key = { region: "AWS_REGION", bucket: "AWS_S3_BUCKET_NAME", publicUrl: "PUBLIC_URL" }[
+        name as keyof typeof previous
+      ];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });

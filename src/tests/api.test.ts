@@ -81,6 +81,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         ["GET", "/sos/nearby"],
         ["GET", "/chat/rooms"],
         ["POST", "/media"],
+        ["POST", "/media/private"],
+        ["GET", "/media/private/12345678-1234-4123-8123-123456789abc.jpg"],
         ["PUT", "/users/location"],
       ])
         assert.equal((await request("/api/v1" + path, method, undefined, false)).status, 401, path);
@@ -637,7 +639,10 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       let updatedTitle = "";
       let clearedReminder = false;
       let deleted = false;
-      mock.method(medicalRepository, "owned", async () => (owned ? { id: "log-1" } : null));
+      const legacy = "https://example.invalid/old-medical.jpg";
+      mock.method(medicalRepository, "owned", async () =>
+        owned ? { id: "log-1", attachmentUrls: [legacy] } : null,
+      );
       mock.method(
         medicalRepository,
         "update",
@@ -661,6 +666,21 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(updatedTitle, "Mới");
       assert.equal((await request(path, "PATCH", { nextDueDate: null })).status, 200);
       assert.equal(clearedReminder, true);
+      assert.equal((await request(path, "PATCH", { attachmentUrls: [legacy] })).status, 200);
+      assert.equal(
+        (await request(path, "PATCH", { attachmentUrls: ["https://example.invalid/new.jpg"] }))
+          .status,
+        400,
+      );
+      const previousPublicUrl = process.env.PUBLIC_URL;
+      process.env.PUBLIC_URL = base;
+      try {
+        const privateUrl = `${base}/api/v1/media/private/12345678-1234-4123-8123-123456789abc.jpg`;
+        assert.equal((await request(path, "PATCH", { attachmentUrls: [privateUrl] })).status, 200);
+      } finally {
+        if (previousPublicUrl === undefined) delete process.env.PUBLIC_URL;
+        else process.env.PUBLIC_URL = previousPublicUrl;
+      }
       assert.equal((await request(path, "DELETE")).status, 200);
       assert.equal(deleted, true);
     });

@@ -72,6 +72,36 @@ export async function uploadFileToS3(file: ImageFile): Promise<string> {
   // Stable application URL works even when S3 blocks public access.
   return `${publicUrl}/api/v1/media/s3/${name}`;
 }
+export async function uploadPrivateImageToS3(file: ImageFile, userId: string): Promise<string> {
+  const extension = imageExtension(file.buffer);
+  const name = `${randomUUID()}.${extension}`;
+  const publicUrl = process.env.PUBLIC_URL?.replace(/\/+$/, "");
+  if (!publicUrl) throw new Error("Cần cấu hình PUBLIC_URL để hiển thị ảnh trên ứng dụng");
+  await getS3Client().send(
+    new PutObjectCommand({
+      Bucket: getS3Config().bucket,
+      Key: `medical/${encodeURIComponent(userId)}/${name}`,
+      Body: file.buffer,
+      ContentType: extension === "jpg" ? "image/jpeg" : `image/${extension}`,
+      CacheControl: "private, no-store",
+    }),
+  );
+  return `${publicUrl}/api/v1/media/private/${name}`;
+}
+export async function readPrivateImageFromS3(name: string, userId: string) {
+  if (!validImageName(name)) throw new Error("Invalid media name");
+  const result = await getS3Client().send(
+    new GetObjectCommand({
+      Bucket: getS3Config().bucket,
+      Key: `medical/${encodeURIComponent(userId)}/${name}`,
+    }),
+  );
+  if (!result.Body) throw new Error("S3 returned an empty response");
+  return {
+    bytes: Buffer.from(await result.Body.transformToByteArray()),
+    contentType: result.ContentType ?? "application/octet-stream",
+  };
+}
 export class InvalidMediaRange extends Error {
   constructor(public readonly total: number) {
     super("Invalid media byte range");

@@ -7,7 +7,10 @@ export const medicalRepository = {
   forOwner: (ownerId: string) =>
     db.medicalLog.findMany({ where: { pet: { ownerId } }, orderBy: { performedAt: "desc" } }),
   owned: (id: string, ownerId: string) =>
-    db.medicalLog.findFirst({ where: { id, pet: { ownerId } }, select: { id: true } }),
+    db.medicalLog.findFirst({
+      where: { id, pet: { ownerId } },
+      select: { id: true, attachmentUrls: true },
+    }),
   update: (id: string, data: MedicalUpdate) => db.medicalLog.update({ where: { id }, data }),
   delete: (id: string) => db.medicalLog.delete({ where: { id } }),
 };

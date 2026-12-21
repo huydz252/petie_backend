@@ -1,7 +1,12 @@
 import { Router } from "express";
-import { asyncHandler } from "../shared/http.js";
+import { asyncHandler, userId } from "../shared/http.js";
 import { uploadSchema } from "../schemas/media.schema.js";
-import { uploadMedia, readMedia } from "../services/media.service.js";
+import {
+  uploadMedia,
+  uploadPrivateMedia,
+  readMedia,
+  readPrivateMedia,
+} from "../services/media.service.js";
 import { InvalidMediaRange } from "../services/s3.service.js";
 export function publicMediaRoutes() {
   const router = Router();
@@ -38,6 +43,30 @@ export function publicMediaRoutes() {
 }
 export function mediaRoutes() {
   const router = Router();
+  router.post(
+    "/media/private",
+    asyncHandler(async (req, res) =>
+      res
+        .status(201)
+        .json(
+          await uploadPrivateMedia(
+            uploadSchema.parse(req.body).content,
+            req.protocol + "://" + req.get("host"),
+            userId(req),
+          ),
+        ),
+    ),
+  );
+  router.get(
+    "/media/private/:name",
+    asyncHandler(async (req, res) => {
+      const image = await readPrivateMedia(req.params.name, userId(req));
+      res.setHeader("Content-Type", image.contentType);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      res.send(image.bytes);
+    }),
+  );
   router.post(
     "/media",
     asyncHandler(async (req, res) =>
