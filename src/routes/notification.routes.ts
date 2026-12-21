@@ -6,6 +6,12 @@ import { notificationsPageSchema } from "../schemas/notification.schema.js";
 export function notificationRoutes() {
   const router = Router();
   router.get(
+    "/notifications/unread-count",
+    asyncHandler(async (req, res) =>
+      res.json({ count: await notificationRepository.countUnread(userId(req)) }),
+    ),
+  );
+  router.get(
     "/notifications",
     asyncHandler(async (req, res) => res.json(await notificationRepository.list(userId(req)))),
   );

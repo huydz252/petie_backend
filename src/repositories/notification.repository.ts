@@ -3,6 +3,7 @@ import { HttpError } from "../shared/http-error.js";
 import type { NotificationsPageInput } from "../schemas/notification.schema.js";
 
 export const notificationRepository = {
+  countUnread: (userId: string) => db.appNotification.count({ where: { userId, readAt: null } }),
   list: (userId: string) =>
     db.appNotification.findMany({
       where: { userId },

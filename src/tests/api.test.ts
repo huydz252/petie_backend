@@ -246,6 +246,15 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         nextCursor: "notification-1",
       });
     });
+    await t.test("unread notification count is scoped to the user", async () => {
+      mock.method(notificationRepository, "countUnread", async (userId: string) => {
+        assert.equal(userId, "contract-user");
+        return 75;
+      });
+      const path = "/api/v1/notifications/unread-count";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      assert.deepEqual(await (await request(path)).json(), { count: 75 });
+    });
     await t.test("profile accepts avatar-only updates and rejects empty patches", async () => {
       let updated: Record<string, unknown> | undefined;
       mock.method(
