@@ -36,7 +36,9 @@ test("image metadata comes from bytes rather than supplied extension", () => {
 test("MP4 upload is detected from bytes and has a size limit", () => {
   const mp4 = Buffer.from([0, 0, 0, 20, ...Buffer.from("ftypisom"), 0, 0, 0, 0]);
   assert.equal(mediaExtension(mp4), "mp4");
-  assert.throws(() => mediaExtension(Buffer.alloc(12 * 1024 * 1024 + 1)));
+  const tooLargeMp4 = Buffer.alloc(25 * 1024 * 1024 + 1);
+  Buffer.from("ftypisom").copy(tooLargeMp4, 4);
+  assert.throws(() => mediaExtension(tooLargeMp4));
   assert.equal(validMediaName("12345678-1234-4123-8123-123456789abc.mp4"), true);
   assert.equal(validMediaName("../secret.mp4"), false);
 });

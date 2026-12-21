@@ -36,7 +36,7 @@ export function imageExtension(bytes: Buffer): "jpg" | "png" | "webp" {
 export function mediaExtension(bytes: Buffer): "jpg" | "png" | "webp" | "mp4" {
   if (
     bytes.length >= 12 &&
-    bytes.length <= 12 * 1024 * 1024 &&
+    bytes.length <= 25 * 1024 * 1024 &&
     bytes.toString("ascii", 4, 8) === "ftyp" &&
     ["isom", "iso2", "mp41", "mp42", "avc1"].includes(bytes.toString("ascii", 8, 12))
   )

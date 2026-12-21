@@ -21,7 +21,7 @@ export async function uploadMedia(content: string, fallbackOrigin: string) {
   try {
     extension = mediaExtension(bytes);
   } catch {
-    throw new HttpError(400, "Ảnh JPEG/PNG/WebP tối đa 4 MB; video MP4 tối đa 12 MB");
+    throw new HttpError(400, "Ảnh JPEG/PNG/WebP tối đa 4 MB; video MP4 tối đa 25 MB");
   }
   if (process.env.AWS_S3_BUCKET_NAME?.trim()) {
     try {
