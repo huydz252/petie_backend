@@ -1,6 +1,16 @@
 import { db, safeUser } from "./database.js";
 import type { LocationInput, ProfileInput, ProfilePageInput } from "../schemas/user.schema.js";
 export const userRepository = {
+  suggested: (viewerId: string) =>
+    db.user.findMany({
+      where: {
+        id: { not: viewerId },
+        followers: { none: { followerId: viewerId } },
+      },
+      select: safeUser,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 10,
+    }),
   create: (email: string, passwordHash: string, fullName: string) =>
     db.user.create({ data: { email, passwordHash, fullName }, select: safeUser }),
   byEmail: (email: string) => db.user.findUnique({ where: { email } }),

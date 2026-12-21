@@ -3,6 +3,7 @@ import { HttpError } from "../shared/http-error.js";
 import type { ProfilePageInput } from "../schemas/user.schema.js";
 export const userService = {
   me: userRepository.me,
+  suggested: (viewerId: string) => userRepository.suggested(viewerId),
   async profile(id: string) {
     const user = await userRepository.profile(id);
     if (!user) throw new HttpError(404, "Không tìm thấy hồ sơ");

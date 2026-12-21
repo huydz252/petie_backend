@@ -392,6 +392,19 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       exists = false;
       assert.equal((await request(path, "PUT")).status, 404);
     });
+    await t.test("suggestions expose only public account fields", async () => {
+      mock.method(userRepository, "suggested", async (viewerId: string) => {
+        assert.equal(viewerId, "contract-user");
+        return [{ id: "friend-1", fullName: "Mai Anh", avatarUrl: null }];
+      });
+      const path = "/api/v1/users/suggested";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), [
+        { id: "friend-1", fullName: "Mai Anh", avatarUrl: null },
+      ]);
+    });
     await t.test("public profile posts can be paged without exposing private fields", async () => {
       let ownerExists = true;
       let page = 0;

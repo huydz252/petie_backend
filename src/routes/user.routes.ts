@@ -15,6 +15,10 @@ export function userRoutes() {
     asyncHandler(async (req, res) => res.json(await userService.me(userId(req)))),
   );
   router.get(
+    "/users/suggested",
+    asyncHandler(async (req, res) => res.json(await userService.suggested(userId(req)))),
+  );
+  router.get(
     "/users/:id/profile",
     asyncHandler(async (req, res) => res.json(await userService.profile(req.params.id))),
   );
