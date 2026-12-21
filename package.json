@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "test": "tsx --test src/tests/geolocation.test.ts src/tests/cors-policy.test.ts src/tests/s3.test.ts src/tests/api.test.ts src/tests/realtime.test.ts src/tests/private-media-prune.test.ts",
+    "test": "tsx --test src/tests/geolocation.test.ts src/tests/cors-policy.test.ts src/tests/s3.test.ts src/tests/api.test.ts src/tests/realtime.test.ts src/tests/private-media-prune.test.ts src/tests/rescue-tag.test.ts",
     "s3:check": "tsx src/scripts/check-s3.ts",
     "media:prune": "tsx src/scripts/prune-private-media.ts",
     "format": "prettier --write src .prettierrc.json",

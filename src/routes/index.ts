@@ -12,14 +12,16 @@ import { sosRoutes } from "./sos.routes.js";
 import { chatRoutes } from "./chat.routes.js";
 import { searchRoutes } from "./search.routes.js";
 import { notificationRoutes } from "./notification.routes.js";
+import { publicRescueTagRoutes, ownerRescueTagRoutes } from "./rescue-tag.routes.js";
 export function apiRoutes(tokens: TokenService, events: RealtimeEvents) {
   const router = Router();
-  router.use(authRoutes(tokens), publicMediaRoutes());
+  router.use(authRoutes(tokens), publicMediaRoutes(), publicRescueTagRoutes(events));
   router.use(authenticate(tokens));
   router.use(
     mediaRoutes(),
     userRoutes(),
     petRoutes(),
+    ownerRescueTagRoutes(),
     postRoutes(events),
     medicalRoutes(),
     sosRoutes(events),

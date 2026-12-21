@@ -52,25 +52,42 @@ enum PetGender {
 }
 
 model Pet {
-  id        String     @id @default(uuid())
-  ownerId   String
-  name      String
-  species   PetSpecies
-  breed     String
-  gender    PetGender
-  birthday  DateTime?
-  weightKg  Float?
-  avatarUrl String?
-  bio       String?
-  isMissing Boolean    @default(false)
-  createdAt DateTime   @default(now())
+  id               String     @id @default(uuid())
+  ownerId          String
+  name             String
+  species          PetSpecies
+  breed            String
+  gender           PetGender
+  birthday         DateTime?
+  weightKg         Float?
+  avatarUrl        String?
+  bio              String?
+  isMissing        Boolean    @default(false)
+  rescueTagCode    String?    @unique
+  rescueTagEnabled Boolean    @default(false)
+  createdAt        DateTime   @default(now())
 
-  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  taggedPosts PostPetTag[]
-  medicalLogs MedicalLog[]
-  sosReports  SosAlert[]
+  owner            User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  taggedPosts      PostPetTag[]
+  medicalLogs      MedicalLog[]
+  sosReports       SosAlert[]
+  rescueTagReports RescueTagReport[]
 
   @@map("pets")
+}
+
+model RescueTagReport {
+  id        String   @id @default(uuid())
+  petId     String
+  note      String
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@index([petId, createdAt])
+  @@map("rescue_tag_reports")
 }
 
 model Post {
