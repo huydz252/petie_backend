@@ -15,6 +15,9 @@ export function createRealtime(http: HttpServer, config: AppConfig, tokens: Toke
     message: (_roomId, payload, memberIds) => {
       io.to(memberIds.map((id) => `user:${id}`)).emit("new_message", payload);
     },
+    notificationChanged: (userId) => {
+      io.to(`user:${userId}`).emit("notification_updated");
+    },
   };
   const chat = createChatService(events);
   io.use((socket, next) => {

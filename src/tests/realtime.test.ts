@@ -63,6 +63,18 @@ test("connected chat members receive new messages without joining the room", asy
     const sent = await sender.emitWithAck("send_message", { roomId: "room-1", content: "Hello" });
     assert.equal(sent.id, "message-1");
     assert.deepEqual(await received, sent);
+    const notificationReceived = new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error("Notification update was not delivered")),
+        3000,
+      );
+      recipient.once("notification_updated", () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+    });
+    realtime.events.notificationChanged("recipient");
+    await notificationReceived;
   } finally {
     sender.disconnect();
     recipient.disconnect();

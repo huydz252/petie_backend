@@ -25,7 +25,7 @@ export function apiRoutes(tokens: TokenService, events: RealtimeEvents) {
     sosRoutes(events),
     chatRoutes(events),
     searchRoutes(),
-    notificationRoutes(),
+    notificationRoutes(events),
   );
   return router;
 }

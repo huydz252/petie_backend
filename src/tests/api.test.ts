@@ -41,7 +41,16 @@ const config: AppConfig = {
 
 test("HTTP contracts remain compatible after separating backend layers", async (t) => {
   const tokens = createTokenService(config);
-  const server = createServer(createApp(config, tokens, { broadcast() {}, message() {} }));
+  const notificationChanges: string[] = [];
+  const server = createServer(
+    createApp(config, tokens, {
+      broadcast() {},
+      message() {},
+      notificationChanged(userId) {
+        notificationChanges.push(userId);
+      },
+    }),
+  );
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const token = tokens.issue("contract-user").accessToken;
@@ -205,9 +214,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         return [{ id: "notification-1", userId, readAt: null }];
       });
       mock.method(notificationRepository, "markRead", async (id: string, userId: string) => {
-        assert.equal(id, "notification-1");
         assert.equal(userId, "contract-user");
-        return { ok: true };
+        return { ok: id === "notification-1" };
       });
       assert.equal((await request("/api/v1/notifications", "GET", undefined, false)).status, 401);
       const list = await request("/api/v1/notifications");
@@ -217,6 +225,12 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         await (await request("/api/v1/notifications/notification-1/read", "PUT")).json(),
         { ok: true },
       );
+      assert.deepEqual(notificationChanges, ["contract-user"]);
+      assert.deepEqual(
+        await (await request("/api/v1/notifications/notification-2/read", "PUT")).json(),
+        { ok: false },
+      );
+      assert.deepEqual(notificationChanges, ["contract-user"]);
     });
     await t.test("notification pages validate limits and forward cursors", async () => {
       let limit = 0;
@@ -1096,6 +1110,7 @@ test("new messages notify both chat members without a manual room join", async (
   );
   const service = createChatService({
     broadcast() {},
+    notificationChanged() {},
     message(roomId, _payload, memberIds) {
       deliveries.push({ roomId, memberIds });
     },

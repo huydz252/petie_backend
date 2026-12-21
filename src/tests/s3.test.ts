@@ -79,6 +79,7 @@ test("video HTTP ranges request only matching S3 bytes", async (t) => {
     createApp(config, createTokenService(config), {
       broadcast() {},
       message() {},
+      notificationChanged() {},
     }),
   );
   try {
