@@ -181,6 +181,38 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         [1, 2],
       );
     });
+    await t.test("post details show the same like and comment state as the feed", async () => {
+      let found = true;
+      mock.method(postRepository, "detail", async (postId: string, userId: string) => {
+        assert.equal(postId, "post-1");
+        assert.equal(userId, "contract-user");
+        return found
+          ? ({
+              id: postId,
+              likes: [{ userId }],
+              comments: [
+                { id: "newer", likes: [], _count: { likes: 1 } },
+                { id: "older", likes: [{ userId }], _count: { likes: 2 } },
+              ],
+            } as unknown as Awaited<ReturnType<typeof postRepository.detail>>)
+          : null;
+      });
+      const path = "/api/v1/posts/post-1";
+      assert.equal((await request(path, "GET", undefined, false)).status, 401);
+      const response = await request(path);
+      assert.equal(response.status, 200);
+      const post = (await response.json()) as {
+        liked: boolean;
+        comments: { id: string; likedByMe: boolean; likeCount: number }[];
+      };
+      assert.equal(post.liked, true);
+      assert.deepEqual(post.comments, [
+        { id: "older", likedByMe: true, likeCount: 2 },
+        { id: "newer", likedByMe: false, likeCount: 1 },
+      ]);
+      found = false;
+      assert.equal((await request(path)).status, 404);
+    });
     await t.test("saved posts require authentication and keep a per-user list", async () => {
       let saved = false;
       mock.method(postRepository, "savedIds", async (userId: string) => {
@@ -700,6 +732,7 @@ test("HTTP contracts remain compatible after separating backend layers", async (
           parentId: input.parentId ?? null,
           createdAt: new Date("2026-12-20T00:00:00Z"),
           user: { id: userId, fullName: "Petie Test", avatarUrl: null },
+          notificationRecipients: ["post-owner"],
         }),
       );
       const path = "/api/v1/posts/post-1/comments";
@@ -716,6 +749,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(comment.user.fullName, "Petie Test");
       assert.equal(comment.likeCount, 0);
       assert.equal(comment.likedByMe, false);
+      assert.equal("notificationRecipients" in comment, false);
+      assert.ok(notificationChanges.includes("post-owner"));
       assert.equal(
         (await request(path, "POST", { content: "Hi", parentId: "invalid" })).status,
         400,
@@ -731,12 +766,28 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       );
     });
     await t.test("comment likes require login and return persisted state", async () => {
-      mock.method(postRepository, "toggleCommentLike", async () => ({ liked: true, likeCount: 2 }));
+      mock.method(postRepository, "toggleCommentLike", async () => ({
+        liked: true,
+        likeCount: 2,
+        notificationRecipients: ["comment-owner"],
+      }));
       const path = "/api/v1/posts/post-1/comments/comment-1/like";
       assert.equal((await request(path, "POST", undefined, false)).status, 401);
       const response = await request(path, "POST");
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { liked: true, likeCount: 2 });
+      assert.ok(notificationChanges.includes("comment-owner"));
+    });
+    await t.test("post likes notify the author without changing the response", async () => {
+      mock.method(postRepository, "toggleLike", async () => ({
+        liked: true,
+        likeCount: 5,
+        notificationRecipients: ["post-owner"],
+      }));
+      const response = await request("/api/v1/posts/post-1/like", "POST");
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { liked: true, likeCount: 5 });
+      assert.ok(notificationChanges.includes("post-owner"));
     });
     await t.test("exhausted like write conflicts ask the client to retry", async () => {
       mock.method(postService, "toggleLike", async () => {
@@ -946,6 +997,7 @@ test("serializable writes retry only transaction conflicts", async () => {
 test("post likes return the persisted count", async () => {
   let existing = false;
   let count = 4;
+  const notified: string[] = [];
   const transaction = {
     like: {
       findUnique: async () => (existing ? { postId: "post-1" } : null),
@@ -959,7 +1011,12 @@ test("post likes return the persisted count", async () => {
     post: {
       update: async (args: { data: { likeCount: { increment?: number; decrement?: number } } }) => {
         count += args.data.likeCount.increment ?? -(args.data.likeCount.decrement ?? 0);
-        return { likeCount: count };
+        return { likeCount: count, authorId: "owner" };
+      },
+    },
+    appNotification: {
+      create: async (args: { data: { userId: string } }) => {
+        notified.push(args.data.userId);
       },
     },
   };
@@ -968,6 +1025,7 @@ test("post likes return the persisted count", async () => {
     {
       liked: true,
       likeCount: 5,
+      notificationRecipients: ["owner"],
     },
   );
   assert.deepEqual(
@@ -975,8 +1033,15 @@ test("post likes return the persisted count", async () => {
     {
       liked: false,
       likeCount: 4,
+      notificationRecipients: [],
     },
   );
+  assert.deepEqual(notified, ["owner"]);
+  assert.deepEqual(
+    await togglePostLike(transaction as unknown as Prisma.TransactionClient, "post-1", "owner"),
+    { liked: true, likeCount: 5, notificationRecipients: [] },
+  );
+  assert.deepEqual(notified, ["owner"]);
 });
 
 test("a reply must reference a comment in the same post", async () => {
@@ -985,14 +1050,22 @@ test("a reply must reference a comment in the same post", async () => {
   const tx = {
     comment: {
       findFirst: async (args: { where: { postId: string } }) =>
-        foundInPost && args.where.postId === "post-1" ? { id: "parent-1" } : null,
+        foundInPost && args.where.postId === "post-1"
+          ? { id: "parent-1", userId: "parent-owner" }
+          : null,
       create: async (args: { data: { parentId?: string } }) => {
         created = true;
         return { id: "reply-1", ...args.data };
       },
     },
-    post: { update: async () => ({}) },
+    post: { update: async () => ({ authorId: "post-owner" }) },
+    appNotification: {
+      createMany: async (args: { data: { userId: string }[] }) => {
+        notifiedUsers.push(...args.data.map((item) => item.userId));
+      },
+    },
   };
+  const notifiedUsers: string[] = [];
   await assert.rejects(
     createPostComment(tx as unknown as Prisma.TransactionClient, "post-1", "user-1", {
       content: "Trả lời",
@@ -1013,6 +1086,12 @@ test("a reply must reference a comment in the same post", async () => {
   );
   assert.equal(reply.parentId, "parent-1");
   assert.equal(created, true);
+  assert.deepEqual(notifiedUsers, ["post-owner", "parent-owner"]);
+  notifiedUsers.length = 0;
+  await createPostComment(tx as unknown as Prisma.TransactionClient, "post-1", "post-owner", {
+    content: "Bình luận của tôi",
+  });
+  assert.deepEqual(notifiedUsers, []);
 });
 
 test("SOS sighting rejects resolved alerts and reports from their owner", async () => {

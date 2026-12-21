@@ -9,7 +9,20 @@ import type {
 } from "../schemas/post.schema.js";
 import type { z } from "zod";
 import type { commentSchema } from "../schemas/post.schema.js";
+import type { RealtimeEvents } from "../realtime/events.js";
 type CommentInput = z.infer<typeof commentSchema>;
+type ViewerPost = NonNullable<Awaited<ReturnType<typeof postRepository.detail>>>;
+function formatViewerPost({ likes, ...post }: ViewerPost) {
+  return {
+    ...post,
+    liked: likes.length > 0,
+    comments: [...post.comments].reverse().map(({ likes: commentLikes, _count, ...comment }) => ({
+      ...comment,
+      likedByMe: commentLikes.length > 0,
+      likeCount: _count.likes,
+    })),
+  };
+}
 export const postService = {
   savedIds: (userId: string) => postRepository.savedIds(userId),
   save: (postId: string, userId: string) => postRepository.save(postId, userId),
@@ -17,20 +30,15 @@ export const postService = {
   async feed(userId: string, q: FeedInput) {
     const { posts, total } = await postRepository.feed(userId, q);
     return {
-      items: posts.map(({ likes, ...post }) => ({
-        ...post,
-        liked: likes.length > 0,
-        comments: [...post.comments]
-          .reverse()
-          .map(({ likes: commentLikes, _count, ...comment }) => ({
-            ...comment,
-            likedByMe: commentLikes.length > 0,
-            likeCount: _count.likes,
-          })),
-      })),
+      items: posts.map(formatViewerPost),
       page: q.page,
       total,
     };
+  },
+  async detail(postId: string, userId: string) {
+    const post = await postRepository.detail(postId, userId);
+    if (!post) throw new HttpError(404, "Không tìm thấy bài viết");
+    return formatViewerPost(post);
   },
   async create(userId: string, data: PostInput) {
     for (const id of data.petIds) await requireOwnedPet(id, userId);
@@ -51,9 +59,18 @@ export const postService = {
       throw new HttpError(404, "Không tìm thấy bài viết của bạn");
     await postRepository.remove(postId);
   },
-  toggleLike: postRepository.toggleLike,
-  async comment(postId: string, userId: string, input: CommentInput) {
-    const comment = await postRepository.comment(postId, userId, input);
+  async toggleLike(postId: string, userId: string, events: RealtimeEvents) {
+    const { notificationRecipients, ...result } = await postRepository.toggleLike(postId, userId);
+    for (const recipientId of notificationRecipients) events.notificationChanged(recipientId);
+    return result;
+  },
+  async comment(postId: string, userId: string, input: CommentInput, events: RealtimeEvents) {
+    const { notificationRecipients, ...comment } = await postRepository.comment(
+      postId,
+      userId,
+      input,
+    );
+    for (const recipientId of notificationRecipients) events.notificationChanged(recipientId);
     return { ...comment, likedByMe: false, likeCount: 0 };
   },
   deleteComment(postId: string, commentId: string, userId: string) {
@@ -79,7 +96,18 @@ export const postService = {
       nextCursor: result.nextCursor,
     };
   },
-  toggleCommentLike(postId: string, commentId: string, userId: string) {
-    return postRepository.toggleCommentLike(postId, commentId, userId);
+  async toggleCommentLike(
+    postId: string,
+    commentId: string,
+    userId: string,
+    events: RealtimeEvents,
+  ) {
+    const { notificationRecipients, ...result } = await postRepository.toggleCommentLike(
+      postId,
+      commentId,
+      userId,
+    );
+    for (const recipientId of notificationRecipients) events.notificationChanged(recipientId);
+    return result;
   },
 };

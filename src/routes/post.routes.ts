@@ -8,7 +8,8 @@ import {
   commentsPageSchema,
 } from "../schemas/post.schema.js";
 import { postService } from "../services/post.service.js";
-export function postRoutes() {
+import type { RealtimeEvents } from "../realtime/events.js";
+export function postRoutes(events: RealtimeEvents) {
   const router = Router();
   router.get(
     "/posts/saved",
@@ -30,6 +31,12 @@ export function postRoutes() {
     "/posts",
     asyncHandler(async (req, res) =>
       res.json(await postService.feed(userId(req), feedSchema.parse(req.query))),
+    ),
+  );
+  router.get(
+    "/posts/:postId",
+    asyncHandler(async (req, res) =>
+      res.json(await postService.detail(req.params.postId, userId(req))),
     ),
   );
   router.post(
@@ -56,7 +63,7 @@ export function postRoutes() {
   router.post(
     "/posts/:postId/like",
     asyncHandler(async (req, res) =>
-      res.json(await postService.toggleLike(req.params.postId, userId(req))),
+      res.json(await postService.toggleLike(req.params.postId, userId(req), events)),
     ),
   );
   router.post(
@@ -65,7 +72,12 @@ export function postRoutes() {
       res
         .status(201)
         .json(
-          await postService.comment(req.params.postId, userId(req), commentSchema.parse(req.body)),
+          await postService.comment(
+            req.params.postId,
+            userId(req),
+            commentSchema.parse(req.body),
+            events,
+          ),
         ),
     ),
   );
@@ -105,7 +117,12 @@ export function postRoutes() {
     "/posts/:postId/comments/:commentId/like",
     asyncHandler(async (req, res) =>
       res.json(
-        await postService.toggleCommentLike(req.params.postId, req.params.commentId, userId(req)),
+        await postService.toggleCommentLike(
+          req.params.postId,
+          req.params.commentId,
+          userId(req),
+          events,
+        ),
       ),
     ),
   );

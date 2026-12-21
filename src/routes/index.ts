@@ -20,7 +20,7 @@ export function apiRoutes(tokens: TokenService, events: RealtimeEvents) {
     mediaRoutes(),
     userRoutes(),
     petRoutes(),
-    postRoutes(),
+    postRoutes(events),
     medicalRoutes(),
     sosRoutes(events),
     chatRoutes(events),

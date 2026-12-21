@@ -17,6 +17,18 @@ const postInclude = {
     include: { user: { select: safeUser } },
   },
 };
+const viewerPostInclude = (userId: string) => ({
+  ...postInclude,
+  likes: { where: { userId } },
+  comments: {
+    ...postInclude.comments,
+    include: {
+      user: { select: safeUser },
+      likes: { where: { userId }, select: { userId: true } },
+      _count: { select: { likes: true } },
+    },
+  },
+});
 export async function togglePostLike(tx: Prisma.TransactionClient, postId: string, userId: string) {
   const old = await tx.like.findUnique({ where: { postId_userId: { postId, userId } } });
   if (old) await tx.like.delete({ where: { postId_userId: { postId, userId } } });
@@ -24,9 +36,21 @@ export async function togglePostLike(tx: Prisma.TransactionClient, postId: strin
   const post = await tx.post.update({
     where: { id: postId },
     data: { likeCount: old ? { decrement: 1 } : { increment: 1 } },
-    select: { likeCount: true },
+    select: { likeCount: true, authorId: true },
   });
-  return { liked: !old, likeCount: post.likeCount };
+  const notificationRecipients = !old && post.authorId !== userId ? [post.authorId] : [];
+  if (notificationRecipients.length > 0) {
+    await tx.appNotification.create({
+      data: {
+        userId: post.authorId,
+        kind: "POST_LIKE",
+        title: "Bài viết của bạn có lượt thích mới",
+        body: "Có người vừa thích bài viết của bạn",
+        referenceId: postId,
+      },
+    });
+  }
+  return { liked: !old, likeCount: post.likeCount, notificationRecipients };
 }
 export async function deleteOwnedComment(
   tx: Prisma.TransactionClient,
@@ -44,19 +68,42 @@ export async function createPostComment(
   userId: string,
   input: { content: string; parentId?: string },
 ) {
+  let replyUserId: string | undefined;
   if (input.parentId) {
     const parent = await tx.comment.findFirst({
       where: { id: input.parentId, postId },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
     if (!parent) throw new HttpError(404, "Không tìm thấy bình luận được trả lời");
+    replyUserId = parent.userId;
   }
   const comment = await tx.comment.create({
     data: { postId, userId, content: input.content, parentId: input.parentId },
     include: { user: { select: safeUser } },
   });
-  await tx.post.update({ where: { id: postId }, data: { commentCount: { increment: 1 } } });
-  return comment;
+  const post = await tx.post.update({
+    where: { id: postId },
+    data: { commentCount: { increment: 1 } },
+    select: { authorId: true },
+  });
+  const notificationRecipients = [...new Set([post.authorId, replyUserId])].filter(
+    (id): id is string => Boolean(id && id !== userId),
+  );
+  if (notificationRecipients.length > 0) {
+    await tx.appNotification.createMany({
+      data: notificationRecipients.map((id) => ({
+        userId: id,
+        kind: id === replyUserId ? "COMMENT_REPLY" : "POST_COMMENT",
+        title:
+          id === replyUserId
+            ? "Có người trả lời bình luận của bạn"
+            : "Bài viết của bạn có bình luận mới",
+        body: input.content.slice(0, 140),
+        referenceId: postId,
+      })),
+    });
+  }
+  return { ...comment, notificationRecipients };
 }
 export const postRepository = {
   async savedIds(userId: string) {
@@ -90,20 +137,12 @@ export const postRepository = {
       skip: (q.page - 1) * q.limit,
       take: q.limit,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: {
-        ...postInclude,
-        likes: { where: { userId } },
-        comments: {
-          ...postInclude.comments,
-          include: {
-            user: { select: safeUser },
-            likes: { where: { userId }, select: { userId: true } },
-            _count: { select: { likes: true } },
-          },
-        },
-      },
+      include: viewerPostInclude(userId),
     });
     return { posts, total: await db.post.count({ where }) };
+  },
+  detail(postId: string, userId: string) {
+    return db.post.findUnique({ where: { id: postId }, include: viewerPostInclude(userId) });
   },
   create(authorId: string, input: PostInput) {
     const { petIds, ...data } = input;
@@ -203,9 +242,22 @@ export const postRepository = {
           const old = await tx.commentLike.findUnique({ where });
           if (old) await tx.commentLike.delete({ where });
           else await tx.commentLike.create({ data: { commentId, userId } });
+          const notificationRecipients = !old && comment.userId !== userId ? [comment.userId] : [];
+          if (notificationRecipients.length > 0) {
+            await tx.appNotification.create({
+              data: {
+                userId: comment.userId,
+                kind: "COMMENT_LIKE",
+                title: "Bình luận của bạn có lượt thích mới",
+                body: "Có người vừa thích bình luận của bạn",
+                referenceId: postId,
+              },
+            });
+          }
           return {
             liked: !old,
             likeCount: await tx.commentLike.count({ where: { commentId } }),
+            notificationRecipients,
           };
         },
         { isolationLevel: "Serializable" },
