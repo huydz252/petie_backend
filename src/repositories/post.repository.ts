@@ -186,9 +186,10 @@ export const postRepository = {
     return { saved: false };
   },
   async feed(userId: string, q: FeedInput) {
-    const where: Prisma.PostWhereInput = q.species
-      ? { taggedPets: { some: { pet: { species: q.species } } } }
-      : {};
+    const where: Prisma.PostWhereInput = {
+      ...(q.species ? { taggedPets: { some: { pet: { species: q.species } } } } : {}),
+      ...(q.mediaOnly ? { mediaUrls: { isEmpty: false } } : {}),
+    };
     const posts = await db.post.findMany({
       where,
       skip: (q.page - 1) * q.limit,

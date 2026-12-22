@@ -5,6 +5,7 @@ export const feedSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
   species: z.nativeEnum(PetSpecies).optional(),
+  mediaOnly: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
 });
 export const postSchema = z
   .object({
