@@ -529,7 +529,7 @@ test("HTTP contracts remain compatible after separating backend layers", async (
                 member("contract-user", "Bạn"),
                 member("friend-2", "Lan", "https://petie.example/lan.jpg"),
               ],
-              messages: [{ content: "Tin mới", createdAt: new Date("2026-12-03T00:00:00Z") }],
+              messages: [{ content: "Tin mới", senderId: "contract-user", createdAt: new Date("2026-12-03T00:00:00Z") }],
             },
             {
               id: "video",
@@ -538,6 +538,7 @@ test("HTTP contracts remain compatible after separating backend layers", async (
               messages: [
                 {
                   content: "",
+                  senderId: "friend-3",
                   mediaUrl: "https://petie.example/video.mp4?download=1",
                   createdAt: new Date("2026-12-04T00:00:00Z"),
                 },
@@ -554,6 +555,7 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         id: string;
         avatarUrl: string | null;
         lastMessage: string;
+        lastMessageSenderId: string | null;
         unreadCount: number;
       }[];
       assert.deepEqual(
@@ -564,6 +566,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(rooms[0].unreadCount, 2);
       assert.equal(rooms[1].unreadCount, 0);
       assert.equal(rooms[1].avatarUrl, "https://petie.example/lan.jpg");
+      assert.equal(rooms[0].lastMessageSenderId, "friend-3");
+      assert.equal(rooms[1].lastMessageSenderId, "contract-user");
     });
     await t.test("marking chat as read requires login and room membership", async () => {
       let allowed = true;

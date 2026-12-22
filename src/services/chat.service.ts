@@ -38,6 +38,7 @@ export function createChatService(events: RealtimeEvents) {
             name: other?.fullName ?? "Trò chuyện",
             avatarUrl: other?.avatarUrl ?? null,
             lastMessage,
+            lastMessageSenderId: latest?.senderId ?? null,
             lastMessageAt: latest?.createdAt ?? room.createdAt,
             unreadCount: unreadByRoom.get(room.id) ?? 0,
           };
