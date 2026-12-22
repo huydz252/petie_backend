@@ -27,6 +27,7 @@ import { findOrCreateDirectRoom } from "../repositories/chat.repository.js";
 import { createChatService } from "../services/chat.service.js";
 import { searchRepository } from "../repositories/search.repository.js";
 import { mediaUrl } from "../schemas/common.schema.js";
+import type { FeedInput } from "../schemas/post.schema.js";
 import { socketMessageSchema } from "../schemas/chat.schema.js";
 import { Prisma } from "@prisma/client";
 import { withSerializableRetry } from "../shared/prisma-retry.js";
@@ -153,10 +154,11 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       mock.method(petRepository, "list", async () => []);
       mock.method(medicalRepository, "forOwner", async () => []);
       let feedPosts: Awaited<ReturnType<typeof postRepository.feed>>["posts"] = [];
-      mock.method(postRepository, "feed", async () => ({
-        posts: feedPosts,
-        total: feedPosts.length,
-      }));
+      let requestedVideoOnly = false;
+      mock.method(postRepository, "feed", async (_userId: string, query: FeedInput) => {
+        requestedVideoOnly = query.videoOnly === true;
+        return { posts: feedPosts, total: feedPosts.length };
+      });
       assert.deepEqual(await (await request("/api/v1/pets")).json(), []);
       assert.deepEqual(await (await request("/api/v1/medical")).json(), []);
       assert.deepEqual(await (await request("/api/v1/posts?page=2&limit=5")).json(), {
@@ -164,6 +166,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
         page: 2,
         total: 0,
       });
+      await request("/api/v1/posts?page=1&limit=20&videoOnly=true");
+      assert.equal(requestedVideoOnly, true);
       feedPosts = [
         {
           id: "post-1",
@@ -548,7 +552,13 @@ test("HTTP contracts remain compatible after separating backend layers", async (
                 member("contract-user", "Bạn"),
                 member("friend-2", "Lan", "https://petie.example/lan.jpg"),
               ],
-              messages: [{ content: "Tin mới", senderId: "contract-user", createdAt: new Date("2026-12-03T00:00:00Z") }],
+              messages: [
+                {
+                  content: "Tin mới",
+                  senderId: "contract-user",
+                  createdAt: new Date("2026-12-03T00:00:00Z"),
+                },
+              ],
             },
             {
               id: "video",

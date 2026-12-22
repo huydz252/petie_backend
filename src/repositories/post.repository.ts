@@ -186,6 +186,36 @@ export const postRepository = {
     return { saved: false };
   },
   async feed(userId: string, q: FeedInput) {
+    if (q.videoOnly) {
+      const offset = (q.page - 1) * q.limit;
+      const [rows, count] = await Promise.all([
+        db.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT id FROM posts
+          WHERE EXISTS (
+            SELECT 1 FROM unnest("mediaUrls") AS media(url)
+            WHERE media.url ILIKE '%.mp4%'
+          )
+          ORDER BY "createdAt" DESC, id DESC
+          LIMIT ${q.limit} OFFSET ${offset}
+        `),
+        db.$queryRaw<{ total: bigint }[]>(Prisma.sql`
+          SELECT COUNT(*) AS total FROM posts
+          WHERE EXISTS (
+            SELECT 1 FROM unnest("mediaUrls") AS media(url)
+            WHERE media.url ILIKE '%.mp4%'
+          )
+        `),
+      ]);
+      const posts =
+        rows.length === 0
+          ? []
+          : await db.post.findMany({
+              where: { id: { in: rows.map((row) => row.id) } },
+              include: viewerPostInclude(userId),
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            });
+      return { posts, total: Number(count[0]?.total ?? 0n) };
+    }
     const where: Prisma.PostWhereInput = {
       ...(q.species ? { taggedPets: { some: { pet: { species: q.species } } } } : {}),
       ...(q.mediaOnly ? { mediaUrls: { isEmpty: false } } : {}),
