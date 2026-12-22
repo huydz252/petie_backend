@@ -329,6 +329,25 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       );
       assert.equal((await request("/api/v1/users/me", "PATCH", { avatarUrl: "" })).status, 200);
     });
+    await t.test("own profile reports complete post and pet counts", async () => {
+      mock.method(userRepository, "me", async () => ({
+        id: "contract-user",
+        fullName: "Petie Test",
+        avatarUrl: null,
+        _count: { posts: 42, pets: 3 },
+        posts: [{ id: "recent-post", caption: "Bé mèo", mediaUrls: [] }],
+      }));
+      const response = await request("/api/v1/users/me");
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        id: "contract-user",
+        fullName: "Petie Test",
+        avatarUrl: null,
+        postCount: 42,
+        petCount: 3,
+        posts: [{ id: "recent-post", caption: "Bé mèo", mediaUrls: [] }],
+      });
+    });
     await t.test("public profile contains safe posts and pet summaries", async () => {
       let profile: Record<string, unknown> | null = {
         id: "friend-1",

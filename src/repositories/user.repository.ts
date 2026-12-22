@@ -16,7 +16,26 @@ export const userRepository = {
   byEmail: (email: string) => db.user.findUnique({ where: { email } }),
   byId: (id: string) => db.user.findUnique({ where: { id } }),
   exists: (id: string) => db.user.findUnique({ where: { id }, select: { id: true } }),
-  me: (id: string) => db.user.findUnique({ where: { id }, select: safeUser }),
+  me: (id: string) =>
+    db.user.findUnique({
+      where: { id },
+      select: {
+        ...safeUser,
+        _count: { select: { posts: true, pets: true } },
+        posts: {
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 30,
+          select: {
+            id: true,
+            caption: true,
+            mediaUrls: true,
+            likeCount: true,
+            commentCount: true,
+            createdAt: true,
+          },
+        },
+      },
+    }),
   profile: (id: string) =>
     db.user.findUnique({
       where: { id },
