@@ -13,6 +13,10 @@ export const feedSchema = z.object({
     .enum(["true", "false"])
     .transform((value) => value === "true")
     .optional(),
+  storiesOnly: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 export const postSchema = z
   .object({

@@ -155,8 +155,10 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       mock.method(medicalRepository, "forOwner", async () => []);
       let feedPosts: Awaited<ReturnType<typeof postRepository.feed>>["posts"] = [];
       let requestedVideoOnly = false;
+      let requestedStoriesOnly = false;
       mock.method(postRepository, "feed", async (_userId: string, query: FeedInput) => {
         requestedVideoOnly = query.videoOnly === true;
+        requestedStoriesOnly = query.storiesOnly === true;
         return { posts: feedPosts, total: feedPosts.length };
       });
       assert.deepEqual(await (await request("/api/v1/pets")).json(), []);
@@ -168,6 +170,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       });
       await request("/api/v1/posts?page=1&limit=20&videoOnly=true");
       assert.equal(requestedVideoOnly, true);
+      await request("/api/v1/posts?page=1&limit=50&storiesOnly=true");
+      assert.equal(requestedStoriesOnly, true);
       feedPosts = [
         {
           id: "post-1",

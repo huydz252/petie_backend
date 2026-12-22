@@ -186,6 +186,40 @@ export const postRepository = {
     return { saved: false };
   },
   async feed(userId: string, q: FeedInput) {
+    if (q.storiesOnly) {
+      const offset = (q.page - 1) * q.limit;
+      const where = Prisma.sql`
+        FROM posts p
+        WHERE p."createdAt" >= NOW() - INTERVAL '24 hours'
+          AND p."createdAt" <= NOW()
+          AND cardinality(p."mediaUrls") > 0
+          AND EXISTS (
+            SELECT 1
+            FROM post_pet_tags tag
+            INNER JOIN pets pet ON pet.id = tag."petId"
+            WHERE tag."postId" = p.id AND pet."ownerId" = ${userId}
+          )
+      `;
+      const [rows, count] = await Promise.all([
+        db.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT p.id ${where}
+          ORDER BY p."createdAt" DESC, p.id DESC
+          LIMIT ${q.limit} OFFSET ${offset}
+        `),
+        db.$queryRaw<{ total: bigint }[]>(Prisma.sql`
+          SELECT COUNT(*) AS total ${where}
+        `),
+      ]);
+      const posts =
+        rows.length === 0
+          ? []
+          : await db.post.findMany({
+              where: { id: { in: rows.map((row) => row.id) } },
+              include: viewerPostInclude(userId),
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            });
+      return { posts, total: Number(count[0]?.total ?? 0n) };
+    }
     if (q.videoOnly) {
       const offset = (q.page - 1) * q.limit;
       const [rows, count] = await Promise.all([
