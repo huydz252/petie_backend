@@ -18,7 +18,10 @@ import { postService } from "../services/post.service.js";
 import { medicalRepository } from "../repositories/medical.repository.js";
 import { medicalService } from "../services/medical.service.js";
 import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { notificationRepository } from "../repositories/notification.repository.js";
+import {
+  activityNotificationWhere,
+  notificationRepository,
+} from "../repositories/notification.repository.js";
 import { followRepository } from "../repositories/follow.repository.js";
 import { sosRepository } from "../repositories/sos.repository.js";
 import { createSosSighting } from "../repositories/sos.repository.js";
@@ -254,6 +257,10 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.deepEqual(await (await request("/api/v1/posts/saved")).json(), []);
     });
     await t.test("notifications are scoped to the authenticated user", async () => {
+      assert.deepEqual(activityNotificationWhere("contract-user"), {
+        userId: "contract-user",
+        kind: { not: "CHAT_MESSAGE" },
+      });
       mock.method(notificationRepository, "list", async (userId: string) => {
         assert.equal(userId, "contract-user");
         return [{ id: "notification-1", userId, readAt: null }];
