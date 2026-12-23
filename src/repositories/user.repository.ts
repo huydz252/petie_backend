@@ -28,6 +28,8 @@ export const userRepository = {
           take: 30,
           select: {
             id: true,
+            originalPostId: true,
+            originalPost: { select: { id: true, caption: true, mediaUrls: true, author: { select: safeUser } } },
             caption: true,
             mediaUrls: true,
             likeCount: true,
@@ -49,6 +51,8 @@ export const userRepository = {
           take: 30,
           select: {
             id: true,
+            originalPostId: true,
+            originalPost: { select: { id: true, caption: true, mediaUrls: true, author: { select: safeUser } } },
             caption: true,
             mediaUrls: true,
             likeCount: true,
@@ -83,6 +87,8 @@ export const userRepository = {
         take: query.limit,
         select: {
           id: true,
+          originalPostId: true,
+          originalPost: { select: { id: true, caption: true, mediaUrls: true, author: { select: safeUser } } },
           caption: true,
           mediaUrls: true,
           likeCount: true,

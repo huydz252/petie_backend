@@ -463,6 +463,8 @@ test("HTTP contracts remain compatible after separating backend layers", async (
             items: [
               {
                 id: "post-2",
+                originalPostId: null,
+                originalPost: null,
                 caption: "Milo",
                 mediaUrls: [],
                 likeCount: 4,
