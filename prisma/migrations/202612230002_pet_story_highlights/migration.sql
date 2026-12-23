@@ -1,0 +1,2 @@
+ALTER TABLE "pets"
+  ADD COLUMN "highlightPostIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

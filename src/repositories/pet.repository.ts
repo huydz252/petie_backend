@@ -11,4 +11,14 @@ export const petRepository = {
       include: { taggedPosts: { include: { post: true } }, medicalLogs: true },
     }),
   update: (id: string, data: PetUpdate) => db.pet.update({ where: { id }, data }),
+  highlightCandidates: (petId: string, ownerId: string, ids: string[]) =>
+    db.post.findMany({
+      where: {
+        id: { in: ids },
+        authorId: ownerId,
+        taggedPets: { some: { petId } },
+        mediaUrls: { isEmpty: false },
+      },
+      select: { id: true },
+    }),
 };

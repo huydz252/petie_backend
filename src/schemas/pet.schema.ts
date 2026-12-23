@@ -11,6 +11,9 @@ export const petSchema = z.object({
   avatarUrl: mediaUrl.optional(),
   bio: z.string().max(1000).optional(),
 });
-export const updatePetSchema = petSchema.partial().extend({ isMissing: z.boolean().optional() });
+export const updatePetSchema = petSchema.partial().extend({
+  isMissing: z.boolean().optional(),
+  highlightPostIds: z.array(z.string()).max(100).optional(),
+});
 export type PetInput = z.infer<typeof petSchema>;
 export type PetUpdate = z.infer<typeof updatePetSchema>;

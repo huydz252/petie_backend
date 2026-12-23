@@ -65,6 +65,7 @@ model Pet {
   avatarUrl        String?
   bio              String?
   isMissing        Boolean    @default(false)
+  highlightPostIds String[]   @default([])
   rescueTagCode    String?    @unique
   rescueTagEnabled Boolean    @default(false)
   createdAt        DateTime   @default(now())

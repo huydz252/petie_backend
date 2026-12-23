@@ -1023,6 +1023,22 @@ test("HTTP contracts remain compatible after separating backend layers", async (
       assert.equal(paged.hasMoreUsers, true);
       assert.equal(paged.hasMorePosts, true);
     });
+    await t.test("highlight updates reject another pet's posts and accept owned media", async () => {
+      mock.method(petRepository, "owned", async () => ({ id: "pet-1" }) as Awaited<ReturnType<typeof petRepository.owned>>);
+      mock.method(petRepository, "highlightCandidates", async (_petId: string, _ownerId: string, ids: string[]) =>
+        ids.filter((id) => id === "owned-post").map((id) => ({ id })),
+      );
+      let saved: string[] = [];
+      mock.method(petRepository, "update", async (_id: string, data: { highlightPostIds?: string[] }) => {
+        saved = data.highlightPostIds ?? [];
+        return { id: "pet-1", highlightPostIds: saved } as Awaited<ReturnType<typeof petRepository.update>>;
+      });
+      const path = "/api/v1/pets/pet-1";
+      assert.equal((await request(path, "PUT", { highlightPostIds: ["foreign-post"] })).status, 400);
+      assert.deepEqual(saved, []);
+      assert.equal((await request(path, "PUT", { highlightPostIds: ["owned-post", "owned-post"] })).status, 200);
+      assert.deepEqual(saved, ["owned-post"]);
+    });
   } finally {
     mock.restoreAll();
     await new Promise<void>((resolve, reject) =>

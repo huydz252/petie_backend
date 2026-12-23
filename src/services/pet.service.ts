@@ -15,6 +15,13 @@ export const petService = {
   },
   async update(id: string, userId: string, data: PetUpdate) {
     await requireOwnedPet(id, userId);
+    if (data.highlightPostIds !== undefined) {
+      const ids = [...new Set(data.highlightPostIds)];
+      const candidates = await petRepository.highlightCandidates(id, userId, ids);
+      if (candidates.length !== ids.length)
+        throw new HttpError(400, "Tin nổi bật phải là bài có ảnh hoặc video của thú cưng này");
+      data.highlightPostIds = ids;
+    }
     return petRepository.update(id, data);
   },
 };
