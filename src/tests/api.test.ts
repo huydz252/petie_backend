@@ -1412,17 +1412,17 @@ test("direct chat room lookup reuses the same room for either member order", asy
 
 test("new messages notify both chat members without a manual room join", async (t) => {
   let members = ["sender", "recipient"];
+  let sharedPostId: string | undefined;
+  t.mock.method(chatRepository, "postExists", async (id: string) => id === "post-1" ? { id } : null);
   const deliveries: { roomId: string; memberIds: string[] }[] = [];
   t.mock.method(chatRepository, "memberIds", async () => members);
   t.mock.method(
     chatRepository,
     "createMessage",
-    async (roomId: string, senderId: string, content: string) => ({
-      id: "message-1",
-      roomId,
-      senderId,
-      content,
-    }),
+    async (roomId: string, senderId: string, content: string, _media?: string, _members?: string[], postId?: string) => {
+      sharedPostId = postId;
+      return { id: "message-1", roomId, senderId, content, postId };
+    },
   );
   const service = createChatService({
     broadcast() {},
@@ -1433,7 +1433,10 @@ test("new messages notify both chat members without a manual room join", async (
   });
   await service.send("room-1", "sender", { content: "Hello" });
   assert.deepEqual(deliveries, [{ roomId: "room-1", memberIds: ["sender", "recipient"] }]);
+  await service.send("room-1", "sender", { content: "", postId: "post-1" });
+  assert.equal(sharedPostId, "post-1");
+  await assert.rejects(() => service.send("room-1", "sender", { content: "", postId: "missing" }), { status: 404 });
   members = ["recipient"];
   await assert.rejects(() => service.send("room-1", "sender", { content: "No" }), { status: 403 });
-  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries.length, 2);
 });

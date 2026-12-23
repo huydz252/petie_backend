@@ -27,7 +27,7 @@ export function createChatService(events: RealtimeEvents) {
           const latest = room.messages[0];
           const lastMessage =
             latest?.content ||
-            (latest?.mediaUrl
+            (latest?.postId ? "Đã chia sẻ một bài viết" : latest?.mediaUrl
               ? latest.mediaUrl.split("?")[0].toLowerCase().endsWith(".mp4")
                 ? "Đã gửi video"
                 : "Đã gửi ảnh"
@@ -59,12 +59,15 @@ export function createChatService(events: RealtimeEvents) {
     async send(roomId: string, userId: string, input: MessageInput) {
       const memberIds = await chatRepository.memberIds(roomId);
       if (!memberIds.includes(userId)) throw new HttpError(403, "Bạn không thuộc cuộc trò chuyện");
+      if (input.postId && !(await chatRepository.postExists(input.postId)))
+        throw new HttpError(404, "Không tìm thấy bài viết để chia sẻ");
       const message = await chatRepository.createMessage(
         roomId,
         userId,
         input.content,
         input.mediaUrl,
         memberIds,
+        input.postId,
       );
       events.message(roomId, message, memberIds);
       return message;

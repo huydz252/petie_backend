@@ -116,6 +116,7 @@ model Post {
   comments     Comment[]
   likes        Like[]
   savedBy      SavedPost[]
+  chatShares   ChatMessage[]
   sosDetails   SosAlert?
 
   @@map("posts")
@@ -316,10 +317,12 @@ model ChatMessage {
   senderId  String
   content   String
   mediaUrl  String?
+  postId    String?
   createdAt DateTime @default(now())
 
   room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
   sender User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  post   Post?    @relation(fields: [postId], references: [id], onDelete: SetNull)
 
   @@index([roomId, createdAt])
   @@map("chat_messages")

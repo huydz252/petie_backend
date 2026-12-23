@@ -4,6 +4,8 @@ import { HttpError } from "../shared/http-error.js";
 import { withSerializableRetry } from "../shared/prisma-retry.js";
 import type { MessagesPageInput } from "../schemas/chat.schema.js";
 
+const sharedPost = { select: { id: true, caption: true, mediaUrls: true, author: { select: safeUser } } } as const;
+
 export async function findOrCreateDirectRoom(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -20,6 +22,7 @@ export async function findOrCreateDirectRoom(
 }
 
 export const chatRepository = {
+  postExists: (id: string) => db.post.findUnique({ where: { id }, select: { id: true } }),
   memberIds: async (roomId: string) =>
     (await db.chatMember.findMany({ where: { roomId }, select: { userId: true } })).map(
       (member) => member.userId,
@@ -64,6 +67,7 @@ export const chatRepository = {
   messages: (roomId: string) =>
     db.chatMessage.findMany({
       where: { roomId },
+      include: { post: sharedPost },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 100,
     }),
@@ -77,6 +81,7 @@ export const chatRepository = {
     }
     const messages = await db.chatMessage.findMany({
       where: { roomId },
+      include: { post: sharedPost },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: page.limit + 1,
       ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),
@@ -91,10 +96,12 @@ export const chatRepository = {
     content: string,
     mediaUrl?: string,
     memberIds: string[] = [],
+    postId?: string,
   ) =>
     db.$transaction(async (tx) => {
       const message = await tx.chatMessage.create({
-        data: { roomId, senderId, content, mediaUrl },
+        data: { roomId, senderId, content, mediaUrl, postId },
+        include: { post: sharedPost },
       });
       const recipients = memberIds.filter((id) => id !== senderId);
       if (recipients.length > 0) {
@@ -103,7 +110,7 @@ export const chatRepository = {
             userId,
             kind: "CHAT_MESSAGE",
             title: "Bạn có tin nhắn mới",
-            body: content.trim().slice(0, 140) || "Đã gửi một ảnh hoặc video",
+            body: content.trim().slice(0, 140) || (postId ? "Đã chia sẻ một bài viết" : "Đã gửi một ảnh hoặc video"),
             referenceId: roomId,
           })),
         });
