@@ -11,6 +11,15 @@ import type {
 const postInclude = {
   author: { select: safeUser },
   taggedPets: { include: { pet: true } },
+  sosDetails: {
+    select: {
+      id: true,
+      status: true,
+      lastSeenAddress: true,
+      rewardAmount: true,
+      reportedAt: true,
+    },
+  },
   comments: {
     take: 30,
     orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],

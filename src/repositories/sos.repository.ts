@@ -40,8 +40,31 @@ export const sosRepository = {
   },
   create(authorId: string, data: SosInput) {
     return db.$transaction(async (tx) => {
-      await tx.pet.update({ where: { id: data.petId }, data: { isMissing: true } });
-      return tx.sosAlert.create({ data: { ...data, authorId }, include: { pet: true } });
+      const pet = await tx.pet.update({
+        where: { id: data.petId },
+        data: { isMissing: true },
+        select: { id: true, name: true, avatarUrl: true },
+      });
+      const post = await tx.post.create({
+        data: {
+          authorId,
+          caption: [
+            `🚨 ĐANG TÌM ${pet.name.toLocaleUpperCase("vi-VN")}`,
+            `Khu vực: ${data.lastSeenAddress}`,
+            data.rewardAmount ? `Hậu tạ: ${data.rewardAmount.toLocaleString("vi-VN")}đ` : null,
+            "Nếu nhìn thấy bé, hãy báo qua mục SOS trên bài viết này.",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          mediaUrls: pet.avatarUrl ? [pet.avatarUrl] : [],
+          taggedPets: { create: [{ petId: pet.id }] },
+        },
+        select: { id: true },
+      });
+      return tx.sosAlert.create({
+        data: { ...data, authorId, postId: post.id },
+        include: { pet: true },
+      });
     });
   },
   nearby(q: NearbyInput, userId: string) {
