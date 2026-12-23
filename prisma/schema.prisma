@@ -22,6 +22,7 @@ model User {
 
   pets             Pet[]
   posts            Post[]
+  reposts          Post[]            @relation("PostReposter")
   comments         Comment[]
   commentLikes     CommentLike[]
   likes            Like[]
@@ -94,21 +95,26 @@ model RescueTagReport {
 }
 
 model Post {
-  id           String   @id @default(uuid())
-  authorId     String
-  caption      String?
-  mediaUrls    String[]
-  likeCount    Int      @default(0)
-  commentCount Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(uuid())
+  authorId       String
+  originalPostId String?
+  reposterId     String?
+  caption        String?
+  mediaUrls      String[]
+  likeCount      Int      @default(0)
+  commentCount   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  author     User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  taggedPets PostPetTag[]
-  comments   Comment[]
-  likes      Like[]
-  savedBy    SavedPost[]
-  sosDetails SosAlert?
+  author       User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  originalPost Post?        @relation("PostRepost", fields: [originalPostId], references: [id], onDelete: SetNull)
+  reposts      Post[]       @relation("PostRepost")
+  reposter     User?        @relation("PostReposter", fields: [reposterId], references: [id], onDelete: SetNull)
+  taggedPets   PostPetTag[]
+  comments     Comment[]
+  likes        Like[]
+  savedBy      SavedPost[]
+  sosDetails   SosAlert?
 
   @@map("posts")
 }

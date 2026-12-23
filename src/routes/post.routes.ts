@@ -45,6 +45,12 @@ export function postRoutes(events: RealtimeEvents) {
       res.status(201).json(await postService.create(userId(req), postSchema.parse(req.body))),
     ),
   );
+  router.post(
+    "/posts/:postId/repost",
+    asyncHandler(async (req, res) =>
+      res.status(201).json(await postService.repost(req.params.postId, userId(req))),
+    ),
+  );
   router.patch(
     "/posts/:postId",
     asyncHandler(async (req, res) =>

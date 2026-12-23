@@ -44,6 +44,7 @@ export const postService = {
     for (const id of data.petIds) await requireOwnedPet(id, userId);
     return postRepository.create(userId, data);
   },
+  repost: (postId: string, userId: string) => postRepository.repost(postId, userId),
   async update(postId: string, userId: string, data: PostUpdate) {
     const existing = await postRepository.owned(postId, userId);
     if (!existing) throw new HttpError(404, "Không tìm thấy bài viết của bạn");

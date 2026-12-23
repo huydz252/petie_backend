@@ -20,6 +20,14 @@ const postInclude = {
       reportedAt: true,
     },
   },
+  originalPost: {
+    select: {
+      id: true,
+      caption: true,
+      mediaUrls: true,
+      author: { select: safeUser },
+    },
+  },
   comments: {
     take: 30,
     orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
@@ -283,6 +291,18 @@ export const postRepository = {
         authorId,
         taggedPets: { create: [...new Set(petIds)].map((petId) => ({ petId })) },
       },
+      include: postInclude,
+    });
+  },
+  async repost(postId: string, userId: string) {
+    const original = await db.post.findUnique({
+      where: { id: postId },
+      select: { id: true, authorId: true },
+    });
+    if (!original) throw new HttpError(404, "Không tìm thấy bài viết");
+    if (original.authorId === userId) throw new HttpError(400, "Bạn có thể chia sẻ bài viết của mình");
+    return db.post.create({
+      data: { authorId: userId, originalPostId: original.id, reposterId: userId },
       include: postInclude,
     });
   },
