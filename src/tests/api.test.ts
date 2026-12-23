@@ -31,6 +31,7 @@ import { createChatService } from "../services/chat.service.js";
 import { searchRepository } from "../repositories/search.repository.js";
 import { mediaUrl } from "../schemas/common.schema.js";
 import type { FeedInput } from "../schemas/post.schema.js";
+import { postSchema } from "../schemas/post.schema.js";
 import { socketMessageSchema } from "../schemas/chat.schema.js";
 import { Prisma } from "@prisma/client";
 import { withSerializableRetry } from "../shared/prisma-retry.js";
@@ -45,6 +46,14 @@ const config: AppConfig = {
   corsOrigins: "https://petie.example",
   allowLocalhost: true,
 };
+
+test("stories require media and a tagged pet while posts remain separate", () => {
+  assert.equal(postSchema.safeParse({ caption: "hello" }).success, true);
+  assert.equal(postSchema.safeParse({ isStory: true, caption: "hello" }).success, false);
+  assert.equal(postSchema.safeParse({ isStory: true, mediaUrls: ["https://example.com/cat.jpg"] }).success, false);
+  assert.equal(postSchema.safeParse({ isStory: true, petIds: ["pet-1"] }).success, false);
+  assert.equal(postSchema.safeParse({ isStory: true, petIds: ["pet-1"], mediaUrls: ["https://example.com/cat.jpg"] }).success, true);
+});
 
 test("HTTP contracts remain compatible after separating backend layers", async (t) => {
   const tokens = createTokenService(config);

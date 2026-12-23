@@ -23,10 +23,13 @@ export const postSchema = z
     caption: z.string().max(5000).optional(),
     mediaUrls: z.array(mediaUrl).max(10).default([]),
     petIds: z.array(z.string()).max(10).default([]),
+    isStory: z.boolean().default(false),
   })
   .refine(
-    (v) => Boolean(v.caption?.trim()) || v.mediaUrls.length > 0,
-    "Bài viết cần nội dung hoặc ảnh",
+    (v) => v.isStory
+      ? v.mediaUrls.length > 0 && v.petIds.length > 0
+      : Boolean(v.caption?.trim()) || v.mediaUrls.length > 0,
+    "Tin cần ảnh hoặc video và một thú cưng",
   );
 export const commentSchema = z.object({ content: text, parentId: z.string().uuid().optional() });
 export const commentsPageSchema = z.object({

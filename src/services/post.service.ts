@@ -50,6 +50,10 @@ export const postService = {
     if (!existing) throw new HttpError(404, "Không tìm thấy bài viết của bạn");
     const caption = data.caption === undefined ? existing.caption : data.caption;
     const mediaUrls = data.mediaUrls === undefined ? existing.mediaUrls : data.mediaUrls;
+    if (existing.isStory && mediaUrls.length === 0)
+      throw new HttpError(400, "Tin cần ít nhất một ảnh hoặc video");
+    if (existing.isStory && data.petIds?.length === 0)
+      throw new HttpError(400, "Tin cần gắn với một thú cưng");
     if (!caption?.trim() && mediaUrls.length === 0)
       throw new HttpError(400, "Bài viết cần nội dung hoặc ảnh");
     if (data.petIds) for (const id of new Set(data.petIds)) await requireOwnedPet(id, userId);

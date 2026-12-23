@@ -208,6 +208,7 @@ export const postRepository = {
       const where = Prisma.sql`
         FROM posts p
         WHERE p."createdAt" >= NOW() - INTERVAL '24 hours'
+          AND p."isStory" = true
           AND p."createdAt" <= NOW()
           AND cardinality(p."mediaUrls") > 0
           AND EXISTS (
@@ -242,7 +243,7 @@ export const postRepository = {
       const [rows, count] = await Promise.all([
         db.$queryRaw<{ id: string }[]>(Prisma.sql`
           SELECT id FROM posts
-          WHERE EXISTS (
+          WHERE "isStory" = false AND EXISTS (
             SELECT 1 FROM unnest("mediaUrls") AS media(url)
             WHERE media.url ILIKE '%.mp4%'
           )
@@ -251,7 +252,7 @@ export const postRepository = {
         `),
         db.$queryRaw<{ total: bigint }[]>(Prisma.sql`
           SELECT COUNT(*) AS total FROM posts
-          WHERE EXISTS (
+          WHERE "isStory" = false AND EXISTS (
             SELECT 1 FROM unnest("mediaUrls") AS media(url)
             WHERE media.url ILIKE '%.mp4%'
           )
@@ -268,6 +269,7 @@ export const postRepository = {
       return { posts, total: Number(count[0]?.total ?? 0n) };
     }
     const where: Prisma.PostWhereInput = {
+      isStory: false,
       ...(q.species ? { taggedPets: { some: { pet: { species: q.species } } } } : {}),
       ...(q.mediaOnly ? { mediaUrls: { isEmpty: false } } : {}),
     };

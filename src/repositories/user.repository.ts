@@ -21,8 +21,9 @@ export const userRepository = {
       where: { id },
       select: {
         ...safeUser,
-        _count: { select: { posts: true, pets: true } },
+        _count: { select: { posts: { where: { isStory: false } }, pets: true } },
         posts: {
+          where: { isStory: false },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: 30,
           select: {
@@ -41,8 +42,9 @@ export const userRepository = {
       where: { id },
       select: {
         ...safeUser,
-        _count: { select: { posts: true, pets: true } },
+        _count: { select: { posts: { where: { isStory: false } }, pets: true } },
         posts: {
+          where: { isStory: false },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: 30,
           select: {
@@ -72,7 +74,7 @@ export const userRepository = {
       },
     }),
   async posts(id: string, query: ProfilePageInput) {
-    const where = { authorId: id };
+    const where = { authorId: id, isStory: false };
     const [items, total] = await Promise.all([
       db.post.findMany({
         where,

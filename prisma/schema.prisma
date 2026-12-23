@@ -102,6 +102,7 @@ model Post {
   reposterId     String?
   caption        String?
   mediaUrls      String[]
+  isStory        Boolean  @default(false)
   likeCount      Int      @default(0)
   commentCount   Int      @default(0)
   createdAt      DateTime @default(now())
